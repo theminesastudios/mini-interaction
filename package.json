@@ -1,6 +1,6 @@
 {
   "name": "mini-interactions",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Edge-first, type-safe Discord interactions for modern TypeScript bots.",
   "type": "module",
   "main": "dist/index.js",
