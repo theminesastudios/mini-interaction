@@ -61,6 +61,13 @@ test("rejects ephemeral flag on channel/webhook messages", () => {
 	);
 });
 
+
+test("omits empty flag arrays instead of sending invalid JSON", () => {
+	const payload = normaliseDiscordMessagePayload({ content: "x", flags: [] });
+
+	assert.equal("flags" in payload, false);
+});
+
 test("files produce attachment metadata for multipart uploads", () => {
 	const payload = normaliseDiscordMessagePayload({
 		files: [{ name: "a.png", data: new Uint8Array([1]) }],

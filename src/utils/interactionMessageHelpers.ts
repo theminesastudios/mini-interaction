@@ -122,6 +122,8 @@ export function normaliseInteractionMessageData(
 		responseData.flags = ((normalisedFlags ?? 0) | MessageFlags.Ephemeral) as MessageFlags;
 	} else if (normalisedFlags !== undefined) {
 		responseData.flags = normalisedFlags;
+	} else {
+		delete responseData.flags;
 	}
 	delete responseData.ephemeral;
 
