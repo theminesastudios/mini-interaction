@@ -1,7 +1,7 @@
-import type {
-	APIInteractionResponseCallbackData,
-	APIMessageComponent,
+import {
 	MessageFlags,
+	type APIInteractionResponseCallbackData,
+	type APIMessageComponent,
 } from "discord-api-types/v10";
 import type {
 	APIContainerComponent,
@@ -47,6 +47,8 @@ export type InteractionMessageData = {
 		| JSONEncodable<TopLevelComponent[]>;
 	embeds?: unknown[]; // Adding embeds to fix type error, though seemingly unused or weakly typed before
 	flags?: MessageFlagLike | MessageFlagLike[];
+	/** Convenience flag for an ephemeral interaction response. */
+	ephemeral?: boolean;
 };
 
 /** Deferred response payload recognised by helper methods. */
@@ -115,15 +117,33 @@ export function normaliseInteractionMessageData(
 		responseData.embeds = data.embeds.map((e: unknown) => resolveJSONEncodable(e));
 	}
 
-	if (data.flags !== undefined) {
-		responseData.flags = normaliseMessageFlags(data.flags);
+	const normalisedFlags = normaliseMessageFlags(data.flags);
+	if (data.ephemeral) {
+		responseData.flags = ((normalisedFlags ?? 0) | MessageFlags.Ephemeral) as MessageFlags;
+	} else if (normalisedFlags !== undefined) {
+		responseData.flags = normalisedFlags;
+	} else {
+		delete responseData.flags;
 	}
+	delete responseData.ephemeral;
 
 	// Automatically handle IsComponentsV2 flag if Components V2 are detected
 	if (responseData.components && Array.isArray(responseData.components)) {
 		if (containsComponentsV2(responseData.components)) {
 			const currentFlags = (responseData.flags as number) ?? 0;
 			responseData.flags = (currentFlags | (0x1 << 15)) as MessageFlags;
+		}
+	}
+
+	const flags = Number(responseData.flags ?? 0);
+	if ((flags & InteractionFlags.IsComponentsV2) === InteractionFlags.IsComponentsV2) {
+		const forbiddenFields: string[] = [];
+		if (responseData.content !== undefined && responseData.content !== null) forbiddenFields.push("content");
+		if (responseData.embeds !== undefined && responseData.embeds !== null) forbiddenFields.push("embeds");
+		if (forbiddenFields.length > 0) {
+			throw new Error(
+				`[MiniInteraction] ${forbiddenFields.join(", ")} cannot be used together with the IsComponentsV2 flag. Use TextDisplay components instead.`,
+			);
 		}
 	}
 

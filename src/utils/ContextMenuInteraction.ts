@@ -57,8 +57,6 @@ export type UserContextMenuInteraction = APIUserApplicationCommandInteraction &
 		targetUser?: APIUser;
 	};
 
-export const UserContextMenuInteraction = {};
-
 /**
  * Message context menu interaction with helper methods.
  */
@@ -68,15 +66,11 @@ export type MessageContextMenuInteraction = APIMessageApplicationCommandInteract
 		targetMessage?: APIMessage;
 	};
 
-export const MessageContextMenuInteraction = {};
-
 /**
  * Primary entry point interaction with helper methods.
  */
 export type AppCommandInteraction = APIPrimaryEntryPointCommandInteraction &
 	ContextMenuInteractionHelpers;
-
-export const AppCommandInteraction = {};
 
 function createContextMenuInteractionHelpers(
 	interaction:

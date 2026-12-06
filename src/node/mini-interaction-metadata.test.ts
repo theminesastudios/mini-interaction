@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { MiniInteraction } from "../MiniInteraction.js";
-import { RoleConnectionMetadataTypes } from "../../types/RoleConnectionMetadataTypes.js";
+import { MiniInteraction } from "./MiniInteraction.js";
+import { RoleConnectionMetadataTypes } from "../types/RoleConnectionMetadataTypes.js";
 
 test("registerMetadata sends the Discord payload and returns the response", async () => {
 	const originalAppId = process.env.DISCORD_APPLICATION_ID;

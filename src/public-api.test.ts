@@ -14,20 +14,11 @@ import {
 	DiscordRestApiError,
 	DiscordRestClient,
 	DynamicFieldType,
-	InvalidWebhookEventSignatureError,
-	WebhookEventEndpoint,
-	WebhookEventPayloadType,
-	WebhookEventRouter,
-	WebhookEventType,
 	isPublicMediaUrl,
-	isWebhookEventPayload,
-	verifyWebhookEventRequest,
 	type ApplicationIdentityProfile,
 	type DynamicFieldType as DynamicFieldTypeAlias,
 	type DynamicProfileField,
 	type SendGameStatsOptions,
-	type WebhookEventPayloadOf,
-	type WebhookEventRequest,
 } from "./index.js";
 
 test("the package barrel re-exports the Game Stats surface", () => {
@@ -55,38 +46,4 @@ test("the package barrel re-exports the Game Stats surface", () => {
 	assert.equal(kind, 1);
 	assert.equal(options.mode, "merge");
 	assert.equal(profile.username, "ada");
-});
-
-test("the package barrel re-exports the Webhook Events surface", () => {
-	assert.equal(typeof WebhookEventRouter, "function");
-	assert.equal(typeof WebhookEventEndpoint, "function");
-	assert.equal(typeof verifyWebhookEventRequest, "function");
-	assert.equal(typeof InvalidWebhookEventSignatureError, "function");
-	assert.equal(typeof isWebhookEventPayload, "function");
-	assert.equal(WebhookEventPayloadType.Ping, 0);
-	assert.equal(WebhookEventType.ApplicationDeauthorized, "APPLICATION_DEAUTHORIZED");
-
-	// The per-event payload type must narrow through the barrel as well.
-	const payload: WebhookEventPayloadOf<"APPLICATION_AUTHORIZED"> = {
-		version: 1,
-		application_id: "app-1",
-		type: WebhookEventPayloadType.Event,
-		event: {
-			type: WebhookEventType.ApplicationAuthorized,
-			timestamp: "2026-09-18T00:00:00.000000",
-			data: {
-			user: {
-				id: "u1",
-				username: "ada",
-				discriminator: "0",
-				global_name: null,
-				avatar: null,
-			},
-			scopes: ["identify"],
-		},
-		},
-	};
-	const request: WebhookEventRequest = payload;
-
-	assert.equal(request.application_id, "app-1");
 });

@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import type {
   APIBan,
   APIChannel,
@@ -143,6 +142,10 @@ export type DiscordRestClientOptions = {
  * logging and `instanceof Error` checks keep working, while `status` lets
  * callers branch on the code without parsing that string.
  */
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class DiscordRestApiError extends Error {
   constructor(
     readonly status: number,
@@ -363,7 +366,7 @@ export class DiscordRestClient {
     interactionToken: string,
     options: BaseDiscordMessageOptions,
   ): Promise<DiscordSentMessage> {
-    const requestInit = createMessageRequestInit(options);
+    const requestInit = createMessageRequestInit(options, { allowEphemeral: true });
     const message = await this.request<APIMessage>(
       `/webhooks/${this.options.applicationId}/${interactionToken}`,
       {

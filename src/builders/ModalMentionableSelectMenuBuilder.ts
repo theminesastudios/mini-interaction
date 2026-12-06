@@ -6,6 +6,7 @@ import {
 } from "discord-api-types/v10";
 
 import type { JSONEncodable } from "./shared.js";
+import { assertSelectMenuConstraints } from "../types/validation.js";
 
 /** Shape describing initial modal mentionable select menu data accepted by the builder. */
 export type ModalMentionableSelectMenuBuilderData = {
@@ -110,18 +111,10 @@ export class ModalMentionableSelectMenuBuilder
 	 * Serialises the builder into an API compatible mentionable select menu payload.
 	 */
 	toJSON(): APIMentionableSelectComponent {
-		const { customId } = this.data;
-		if (!customId) {
-			throw new Error(
-				"[ModalMentionableSelectMenuBuilder] custom id is required.",
-			);
-		}
-
-		if (this.data.placeholder && this.data.placeholder.length > 150) {
-			throw new Error(
-				"[ModalMentionableSelectMenuBuilder] placeholder must be 150 characters or less.",
-			);
-		}
+		const customId = assertSelectMenuConstraints(
+			"ModalMentionableSelectMenuBuilder",
+			this.data,
+		);
 
 		return {
 			type: ComponentType.MentionableSelect,

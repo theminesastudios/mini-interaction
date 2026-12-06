@@ -77,7 +77,10 @@ export class MiniDatabase {
                         return this.initPromise;
                 }
 
-                this.initPromise = this.initializeMongoDB();
+                this.initPromise = this.initializeMongoDB().catch((error) => {
+                        this.initPromise = undefined;
+                        throw error;
+                });
 
                 return this.initPromise;
         }
@@ -289,5 +292,9 @@ export class MiniDatabase {
 		if (this.mongoClient) {
 			await this.mongoClient.close();
 		}
+		this.mongoClient = undefined;
+		this.mongoDb = undefined;
+		this.mongoCollection = undefined;
+		this.initPromise = undefined;
 	}
 }

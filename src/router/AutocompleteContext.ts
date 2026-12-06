@@ -9,7 +9,7 @@ import {
 /** A focused (currently-typed) option inside an autocomplete interaction. */
 export type FocusedOption = {
 	name: string;
-	value: string;
+	value: string | number;
 	type: number;
 	subcommandGroup?: string;
 	subcommand?: string;
@@ -97,7 +97,7 @@ export class AutocompleteContext {
 			if ("focused" in option && option.focused) {
 				return {
 					name: option.name,
-					value: String(option.value),
+					value: option.value as string | number,
 					type: option.type,
 					subcommandGroup: path.subcommandGroup,
 					subcommand: path.subcommand,

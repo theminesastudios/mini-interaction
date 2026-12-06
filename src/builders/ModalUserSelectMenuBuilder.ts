@@ -6,6 +6,7 @@ import {
 } from "discord-api-types/v10";
 
 import type { JSONEncodable } from "./shared.js";
+import { assertSelectMenuConstraints } from "../types/validation.js";
 
 /** Shape describing initial modal user select menu data accepted by the builder. */
 export type ModalUserSelectMenuBuilderData = {
@@ -112,16 +113,10 @@ export class ModalUserSelectMenuBuilder
 	 * Serialises the builder into an API compatible user select menu payload.
 	 */
 	toJSON(): APIUserSelectComponent {
-		const { customId } = this.data;
-		if (!customId) {
-			throw new Error("[ModalUserSelectMenuBuilder] custom id is required.");
-		}
-
-		if (this.data.placeholder && this.data.placeholder.length > 150) {
-			throw new Error(
-				"[ModalUserSelectMenuBuilder] placeholder must be 150 characters or less.",
-			);
-		}
+		const customId = assertSelectMenuConstraints(
+			"ModalUserSelectMenuBuilder",
+			this.data,
+		);
 
 		return {
 			type: ComponentType.UserSelect,

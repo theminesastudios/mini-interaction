@@ -119,6 +119,7 @@ test("component matching prefers exact ids over globs over regexes", async () =>
 	router.onComponent(/^ticket:\d+$/, async () => ({ type: 4, data: { content: "regex-ticket" } }));
 	router.onComponent("config:*", async () => ({ type: 4, data: { content: "glob" } }));
 	router.onComponent("config:advanced", async () => ({ type: 4, data: { content: "exact" } }));
+	router.onComponent("config:advanced", async () => ({ type: 4, data: { content: "duplicate-last" } }));
 
 	function component(customId: string): APIMessageComponentInteraction {
 		return {
@@ -202,4 +203,87 @@ test("fallback fires when nothing matches", async () => {
 	const response = await router.dispatch(interaction, ctx(interaction));
 
 	assert.deepEqual(response, { type: 5 });
+});
+
+test("same command name can coexist across application command types", async () => {
+	const router = new InteractionRouter();
+	router.onCommand("Info", async () => ({ type: 4, data: { content: "slash" } }));
+	router.onUserCommand("Info", async () => ({ type: 4, data: { content: "user" } }));
+
+	const slashResponse = (await router.dispatch(
+		chatInput("Info"),
+		ctx(chatInput("Info")),
+	)) as APIInteractionResponse & { data: { content?: string } };
+	assert.equal(slashResponse.data.content, "slash");
+
+	const userInteraction = {
+		type: 2,
+		id: "5",
+		token: "tok",
+		application_id: "app",
+		version: 1,
+		data: { id: "c", name: "Info", type: 2 },
+	} as unknown as APIUserApplicationCommandInteraction;
+	const userResponse = (await router.dispatch(
+		userInteraction,
+		ctx(userInteraction),
+	)) as APIInteractionResponse & { data: { content?: string } };
+	assert.equal(userResponse.data.content, "user");
+});
+
+test("longest glob wins regardless of registration order and global regexes are stable", async () => {
+	const router = new InteractionRouter();
+	router.onComponent("config:*", async () => ({ type: 4, data: { content: "short" } }));
+	router.onComponent("config:advanced:*", async () => ({ type: 4, data: { content: "long" } }));
+	router.onComponent(/^ticket:\d+$/g, async () => ({ type: 4, data: { content: "regex" } }));
+
+	function component(customId: string): APIMessageComponentInteraction {
+		return {
+			type: 3,
+			id: "6",
+			token: "tok",
+			application_id: "app",
+			version: 1,
+			data: { custom_id: customId, component_type: 2 },
+		} as unknown as APIMessageComponentInteraction;
+	}
+
+	const glob = (await router.dispatch(
+		component("config:advanced:owner"),
+		ctx(component("config:advanced:owner")),
+	)) as APIInteractionResponse & { data: { content?: string } };
+	assert.equal(glob.data.content, "long");
+
+	for (let attempt = 0; attempt < 3; attempt += 1) {
+		const response = (await router.dispatch(
+			component("ticket:42"),
+			ctx(component("ticket:42")),
+		)) as APIInteractionResponse & { data: { content?: string } };
+		assert.equal(response.data.content, "regex");
+	}
+});
+
+test("autocomplete preserves numeric focused option values", () => {
+	const router = new InteractionRouter();
+	let focusedValue: string | number | undefined;
+	router.onAutocomplete("amount", (ac) => {
+		focusedValue = ac.getFocusedOption()?.value;
+	});
+
+	const interaction = {
+		type: 4,
+		id: "7",
+		token: "tok",
+		application_id: "app",
+		version: 1,
+		data: {
+			id: "c",
+			name: "amount",
+			options: [{ type: 10, name: "price", value: 2.5, focused: true }],
+		},
+	} as unknown as APIApplicationCommandAutocompleteInteraction;
+
+	return router.dispatch(interaction, ctx(interaction)).then(() => {
+		assert.equal(focusedValue, 2.5);
+	});
 });

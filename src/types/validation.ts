@@ -23,3 +23,18 @@ export function assertDefined<T>(builder: string, field: string, value: T | null
   }
   return value;
 }
+
+export function assertSelectMenuConstraints(
+  builder: string,
+  data: { customId?: string; placeholder?: string; minValues?: number; maxValues?: number },
+): string {
+  const customId = assertDefined(builder, 'custom_id', data.customId);
+  assertStringLength(builder, 'custom_id', customId, 1, 100);
+  if (data.placeholder) assertStringLength(builder, 'placeholder', data.placeholder, 1, 150);
+  if (data.minValues !== undefined) assertRange(builder, 'min_values', data.minValues, 0, 25);
+  if (data.maxValues !== undefined) assertRange(builder, 'max_values', data.maxValues, 1, 25);
+  if (data.minValues !== undefined && data.maxValues !== undefined && data.minValues > data.maxValues) {
+    throw new ValidationError(builder, 'min_values', 'cannot exceed max_values');
+  }
+  return customId;
+}

@@ -1,5 +1,3 @@
-import type { JSONEncodable } from "../builders/shared.js";
-
 /**
  * Represents a field in the data schema.
  */
@@ -24,7 +22,7 @@ export interface DataField {
  *   .addField("metadata", "object", { default: {} });
  * ```
  */
-export class MiniDataBuilder implements JSONEncodable<Record<string, DataField>> {
+export class MiniDataBuilder {
 	private fields: Map<string, DataField> = new Map();
 
 	/**

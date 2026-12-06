@@ -1,19 +1,30 @@
-# Architecture (vNext)
+# Architecture
 
 ## Module layout
-- `core/http`: `DiscordRestClient` provides raw Discord API v10 REST calls, retry/backoff, and 429 handling.
-- `core/interactions`: signature verification + `InteractionContext` response lifecycle (`reply`, `deferReply`, `showModal`, `editReply`, `followUp`).
-- `builders/*`: schema-driven builders with runtime validation and strict typing.
-- `router/*`: `InteractionRouter` dispatches command/component/modal handlers by name/custom_id.
-- `types/*`: reusable contracts (`radio`, validation errors, payload helpers).
-- `compat/*`: `LegacyMiniInteractionAdapter` to bridge older `MiniInteraction` usage toward the new stack.
 
-## Lifecycle safeguards
-- Optional auto-ack timer diagnostics in `InteractionContext`.
-- Centralized token-based webhook usage for edit/follow-up.
-- Deterministic fallback response (`deferReply`) via adapter when a handler returns nothing.
+- `src` root → `mini-interactions`: edge-safe interaction runtime, `createBot`, router, interaction wrappers, command/message builders, REST client, lobbies, and identity profiles.
+- `src/database` → `mini-interactions/database`: optional MongoDB-backed document storage.
+- `src/oauth2` → `mini-interactions/oauth2`: OAuth2 URL builder, typed scopes, token flows, and structural token storage.
+- `src/webhooks` → `mini-interactions/webhooks`: signed webhook event verification, typed routing, and Fetch endpoints.
+- `src/node` → `mini-interactions/node`: legacy Node/Vercel filesystem-discovery adapter.
 
-## Radio & checkbox components
-- Built on Discord's official modal-only components: RadioGroup (21), CheckboxGroup (22) and Checkbox (23) via `discord-api-types`.
-- Radio groups enforce 2-10 options with a single default; checkbox groups support up to 10 options with `min_values`/`max_values`.
-- These components must be placed inside a `Label` in a modal; they are not valid message components.
+## Dependency rules
+
+- The core package must stay edge-safe: no Node filesystem, `Buffer`, Node-only crypto, MongoDB, or Vercel-specific imports.
+- Feature modules must not create dependency cycles. Shared behavior is either duplicated only when trivial or expressed through structural TypeScript contracts.
+- `src/node` is the only compatibility/platform-integration module and may use core internals, Node, and the optional Vercel helper peer.
+
+## Runtime lifecycle
+
+1. `MiniBot.fetch` reads the raw body and verifies Discord's Ed25519 signature before parsing.
+2. Ping interactions are answered immediately.
+3. `InteractionRouter` dispatches typed command, component, modal, and autocomplete handlers.
+4. Interaction wrappers capture the initial response; when a REST client is available, deferred edits and follow-ups use interaction token webhook routes.
+5. Commands registered with builders can be synchronized with Discord through `syncCommands()`.
+
+## Validation and safety
+
+- Builders validate Discord constraints at `toJSON()` time.
+- Components V2 responses reject invalid combinations with legacy content fields.
+- Webhook event endpoints always verify signatures before invoking application handlers.
+- Radio/checkbox modal components follow Discord's official component types and constraints.

@@ -94,8 +94,6 @@ export type ModalSubmitInteraction = APIModalSubmitInteraction & {
 	) => Promise<APIInteractionResponseChannelMessageWithSource>;
 }
 
-export const ModalSubmitInteraction = {};
-
 /**
  * Wraps a raw modal submit interaction with helper methods mirroring Discord's expected responses.
  *

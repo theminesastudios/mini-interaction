@@ -1,15 +1,22 @@
-import type { MiniDatabase } from "../database/MiniDatabase.js";
 import type { OAuthTokens } from "./DiscordOAuth.js";
+
+/** Structural storage contract satisfied by `mini-interactions/database` and custom databases. */
+export interface OAuthTokenDatabase {
+	get(key: string): Promise<Record<string, unknown> | null>;
+	set(key: string, data: Record<string, unknown>): Promise<boolean>;
+	update(key: string, updates: Record<string, unknown>): Promise<boolean>;
+	delete(key: string): Promise<boolean>;
+}
 
 /**
  * Manages OAuth token storage using MiniDatabase.
  * Handles both in-memory and persistent storage.
  */
 export class OAuthTokenStorage {
-	private db?: MiniDatabase;
+	private db?: OAuthTokenDatabase;
 	private inMemoryStore: Map<string, OAuthTokens> = new Map();
 
-	constructor(db?: MiniDatabase) {
+	constructor(db?: OAuthTokenDatabase) {
 		this.db = db;
 	}
 

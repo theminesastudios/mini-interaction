@@ -1,5 +1,37 @@
 # Migration Guide
 
+## v0.15 module split and rename
+
+The package previously published as `@minesa-org/mini-interaction` is now the unscoped `mini-interactions` package. Optional features are still modular, but they are consumed as subpath exports from one install:
+
+| Old feature | New import |
+|---|---|
+| Core/router/builders/REST | `mini-interactions` |
+| `MiniDatabase`, `MiniDataBuilder`, `MiniDatabaseBuilder` | `mini-interactions/database` |
+| OAuth helpers, `OAuth2Builder`, `OAuthTokenStorage` | `mini-interactions/oauth2` |
+| Webhook event router/endpoint/verifier | `mini-interactions/webhooks` |
+| `MiniInteraction` / `LegacyMiniInteractionAdapter` | `mini-interactions/node` |
+
+The fastest migration is usually to replace manual endpoint plumbing with `createBot`:
+
+```ts
+import { createBot } from "mini-interactions";
+
+const bot = createBot();
+
+bot.command("ping", (interaction) =>
+  interaction.reply({ content: "Pong!" }),
+);
+
+export const POST = bot.fetch;
+```
+
+`createBot` resolves `DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID`, `DISCORD_BOT_TOKEN`, and `DISCORD_GUILD_ID` from explicit options, a runtime environment argument, or `process.env` when available. Use builder overloads plus `bot.syncCommands()` when you want the bot to own command registration.
+
+The repository now uses Bun for dependency management, tests, and build orchestration: `bun install`, `bun test`, and `bun run build`. The published runtime still works on Node 20+; only `mini-interactions/node` requires the optional `@vercel/functions` peer, and only `mini-interactions/database` requires the optional `mongodb` peer.
+
+Interaction wrapper names were already type-only concepts; import them with `import type` when using `verbatimModuleSyntax`.
+
 ## From legacy `MiniInteraction` to the core/router stack
 
 The legacy `MiniInteraction` class (still exported as
@@ -17,7 +49,7 @@ import {
   InteractionContext,
   InteractionRouter,
   verifyAndParseInteraction,
-} from "@minesa-org/mini-interaction";
+} from "mini-interactions";
 
 const rest = new DiscordRestClient({
   applicationId: process.env.DISCORD_APPLICATION_ID,
