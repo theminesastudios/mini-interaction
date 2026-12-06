@@ -103,20 +103,26 @@ export type DiscordReaction =
 			animated?: boolean;
 	  };
 
+type MessagePayloadContext = {
+	allowEphemeral?: boolean;
+};
+
 export function normaliseDiscordMessagePayload(
 	options: BaseDiscordMessageOptions,
+	context: MessagePayloadContext = {},
 ): Record<string, unknown> {
 	const payload = normaliseInteractionMessageData({
 		content: options.content,
 		components: options.components,
 		embeds: options.embeds,
 		flags: options.flags,
+		ephemeral: options.ephemeral,
 	}) as Record<string, unknown> | undefined;
 
 	const resolvedPayload: Record<string, unknown> = payload ? { ...payload } : {};
 
 	const flags = resolvedPayload.flags;
-	if (typeof flags === "number" && (flags & MessageFlags.Ephemeral) === MessageFlags.Ephemeral) {
+	if (!context.allowEphemeral && typeof flags === "number" && (flags & MessageFlags.Ephemeral) === MessageFlags.Ephemeral) {
 		throw new Error(
 			"[MiniInteraction] Ephemeral flags are not supported for regular channel or webhook messages.",
 		);
@@ -186,11 +192,12 @@ export function normaliseDiscordMessagePayload(
 
 export function createMessageRequestInit(
 	options: BaseDiscordMessageOptions,
+	context: MessagePayloadContext = {},
 ): {
 	body: BodyInit;
 	headers?: HeadersInit;
 } {
-	const payload = normaliseDiscordMessagePayload(options);
+	const payload = normaliseDiscordMessagePayload(options, context);
 	const files = options.files ?? [];
 
 	if (files.length === 0) {

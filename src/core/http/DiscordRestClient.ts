@@ -366,7 +366,7 @@ export class DiscordRestClient {
     interactionToken: string,
     options: BaseDiscordMessageOptions,
   ): Promise<DiscordSentMessage> {
-    const requestInit = createMessageRequestInit(options);
+    const requestInit = createMessageRequestInit(options, { allowEphemeral: true });
     const message = await this.request<APIMessage>(
       `/webhooks/${this.options.applicationId}/${interactionToken}`,
       {

@@ -34,6 +34,21 @@ test('editReply and followUp call webhook endpoints', async () => {
   assert.match(calls[0], /messages\/\@original/);
 });
 
+
+test('followUp preserves the ephemeral convenience flag', async () => {
+  let payload: Record<string, unknown> | undefined;
+  const fetchImpl: typeof fetch = (async (_input, init) => {
+    payload = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  }) as typeof fetch;
+  const rest = new DiscordRestClient({ token: 'x', applicationId: 'app', fetchImplementation: fetchImpl });
+  const ctx = new InteractionContext({ interaction, rest });
+
+  await ctx.followUp({ content: 'secret', ephemeral: true });
+
+  assert.equal(payload?.flags, 64);
+});
+
 test('editReply retries transient transport failures', async () => {
   let attempts = 0;
   const fetchImpl: typeof fetch = (async () => {
