@@ -37,4 +37,12 @@ jobs:
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm stage publish
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if npm view "mini-interactions@${version}" version >/dev/null 2>&1; then
+            echo "mini-interactions@${version} is already published; skipping npm staging."
+          elif npm stage list mini-interactions 2>/dev/null | grep -q "^version: ${version}$"; then
+            echo "mini-interactions@${version} is already staged; skipping npm staging."
+          else
+            npm stage publish
+          fi
