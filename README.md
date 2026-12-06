@@ -65,6 +65,56 @@ await bot.syncCommands();
 
 `syncCommands()` uses Discord's bulk overwrite endpoint for the configured global or guild scope. Guild registration is recommended while developing because global commands can take time to propagate.
 
+## Modular file-based bots
+
+For larger bots, keep one command/component/modal per file and generate static imports instead of using filesystem discovery at runtime:
+
+```text
+src/
+  commands/ping.ts
+  components/ping_again.ts
+  modals/feedback.ts
+  mini-interactions.generated.ts
+```
+
+```bash
+bunx mini-interactions generate
+```
+
+```ts
+// src/commands/ping.ts
+import { CommandBuilder, defineCommand } from "mini-interactions";
+
+export const ping = defineCommand({
+  data: new CommandBuilder().setName("ping").setDescription("Ping"),
+  handler: (interaction) => interaction.reply({ content: "Pong!" }),
+});
+```
+
+```ts
+// src/modals/feedback.ts
+import { defineModal } from "mini-interactions";
+
+export const feedback = defineModal({
+  customId: "feedback",
+  handler: (interaction) => interaction.reply({ content: "Thanks!" }),
+});
+```
+
+Register the generated manifest once where the bot is created:
+
+```ts
+import { createBot } from "mini-interactions";
+import { registerMiniInteractions } from "./mini-interactions.generated.js";
+
+const bot = createBot();
+registerMiniInteractions(bot);
+
+export const POST = bot.fetch;
+```
+
+Use the same manifest in a deployment script before calling `bot.syncCommands()`. The generator scans `src/commands`, `src/components`, and `src/modals` by default; pass `--commands`, `--components`, `--modals`, or `--out` to customize paths. Generated imports are static, so edge/serverless bundlers can trace every handler without filesystem access. `defineCommand`, context-menu `define*Command` helpers, `defineComponent`, and `defineModal` provide typed handlers.
+
 ## Cloudflare Workers
 
 The core runtime is edge-safe. Credentials can come from the Worker environment at request time:

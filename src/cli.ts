@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 type GenerateOptions = {
 	commands: string;
@@ -72,9 +71,7 @@ async function generate(options: GenerateOptions): Promise<void> {
 	console.log(`[mini-interactions] generated ${path.relative(cwd, outFile)} (${groups.map(([n,f]) => `${n}=${f.length}`).join(" ")})`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	generate(parseArgs(process.argv.slice(2))).catch((error) => {
-		console.error(error instanceof Error ? error.message : error);
-		process.exit(1);
-	});
-}
+generate(parseArgs(process.argv.slice(2))).catch((error) => {
+	console.error(error instanceof Error ? error.message : error);
+	process.exit(1);
+});

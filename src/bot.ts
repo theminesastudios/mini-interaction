@@ -399,3 +399,45 @@ export class MiniBot {
 export function createBot(options: CreateBotOptions = {}): MiniBot {
 	return new MiniBot(options);
 }
+
+/** Identity helper that gives file-based command modules contextual handler types. */
+export function defineCommand(command: {
+	data: CommandBuilder | RESTPostAPIChatInputApplicationCommandsJSONBody;
+	handler: ChatInputHandler;
+}): BotCommandModule {
+	return command;
+}
+
+/** Identity helper that gives file-based user context menu modules contextual handler types. */
+export function defineUserCommand(command: {
+	data: UserCommandBuilder | RESTPostAPIContextMenuApplicationCommandsJSONBody;
+	handler: UserMenuHandler;
+}): BotCommandModule {
+	return command;
+}
+
+/** Identity helper that gives file-based message context menu modules contextual handler types. */
+export function defineMessageCommand(command: {
+	data: MessageCommandBuilder | RESTPostAPIContextMenuApplicationCommandsJSONBody;
+	handler: MessageMenuHandler;
+}): BotCommandModule {
+	return command;
+}
+
+/** Identity helper that gives file-based entry point command modules contextual handler types. */
+export function defineEntryPointCommand(command: {
+	data: AppCommandBuilder | RESTPostAPIPrimaryEntryPointApplicationCommandJSONBody;
+	handler: EntryPointHandler;
+}): BotCommandModule {
+	return command;
+}
+
+/** Identity helper that gives file-based component modules contextual handler types. */
+export function defineComponent(component: BotComponentModule): BotComponentModule {
+	return component;
+}
+
+/** Identity helper that gives file-based modal modules contextual handler types. */
+export function defineModal(modal: BotModalModule): BotModalModule {
+	return modal;
+}

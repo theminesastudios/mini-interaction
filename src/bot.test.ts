@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 
-import { createBot } from "./bot.js";
+import { createBot, defineCommand, defineComponent } from "./bot.js";
 import { CommandBuilder } from "./commands/CommandBuilder.js";
 
 const timestamp = "1700000000";
@@ -146,11 +146,11 @@ test("generated module manifests register command payloads and handlers", async 
 	};
 	const bot = createBot({ publicKey, applicationId: "app", token: "token", fetchImplementation });
 	bot.modules({
-		commands: [{
+		commands: [defineCommand({
 			data: new CommandBuilder().setName("manifest_ping").setDescription("Manifest ping"),
 			handler: (interaction) => interaction.reply({ content: "manifest pong" }),
-		}],
-		components: [{ customId: "manifest_button", handler: (interaction) => interaction.reply({ content: "ok" }) }],
+		})],
+		components: [defineComponent({ customId: "manifest_button", handler: (interaction) => interaction.reply({ content: "ok" }) })],
 		modals: [],
 	});
 

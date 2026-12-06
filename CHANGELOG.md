@@ -5,6 +5,7 @@
 ### Added
 - `MiniBot.modules()` and `commandModule()` register file-based command/component/modal modules while preserving builder payloads for `syncCommands()`.
 - `mini-interactions generate` CLI scans `src/commands`, `src/components`, and `src/modals` and writes a static `src/mini-interactions.generated.ts` manifest that works in edge/serverless bundles.
+- `defineCommand`, `defineUserCommand`, `defineMessageCommand`, `defineEntryPointCommand`, `defineComponent`, and `defineModal` identity helpers for fully typed file-based modules.
 
 ## 0.15.0
 
