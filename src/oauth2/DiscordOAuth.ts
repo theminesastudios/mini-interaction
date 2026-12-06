@@ -1,5 +1,3 @@
-import crypto from "crypto";
-
 /**
  * Discord OAuth utilities for handling the OAuth2 flow.
  * Simplifies Discord authentication for mini-interaction apps.

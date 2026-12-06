@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 ### Added
+- `createBot`/`MiniBot`: one-line Fetch API bot runtime with signed interaction handling, typed command/component/modal/autocomplete registration, builder-backed `syncCommands()`, runtime environment credential resolution, and Node 20+/Bun edge-compatible helpers.
+- Subpath modules: `mini-interactions/database`, `mini-interactions/oauth2`, `mini-interactions/webhooks`, and `mini-interactions/node` replace the previous all-in-one export surface while keeping optional integrations out of the edge-safe core.
+- `ephemeral: true` convenience flag on interaction message helpers.
 - **Lobbies & Linked Channels**: `DiscordRestClient.createLobby`, `createOrJoinLobby`, `getLobby`, `modifyLobby`, `deleteLobby`, `addLobbyMember`, `bulkUpdateLobbyMembers`, `removeLobbyMember`, `linkChannelToLobby`, `unlinkChannelFromLobby`, `sendLobbyMessage`, `getLobbyMessages`, `createLobbyChannelInviteForSelf` and `createLobbyChannelInviteForUser`. User-scoped calls (channel linking, lobby messages, self-invites, create-or-join) take a Bearer user token with the `sdk.social_layer` scope instead of the bot token.
 - `src/lobby/Lobby.ts` with lobby/member/message types, `LobbyMemberFlags.CanLinkLobby`, `LOBBY_LIMITS`, the documented `LOBBY_DEVELOPMENT_RATE_LIMITS` (channel linking is capped at 20 calls per 2 hours in development), and `canLinkLobby` / `linkedChannelId` / `metadataLength` helpers.
 - **Webhook Events** support: `WebhookEventRouter` (per-event handlers with a typed `event.data`, `onAny` fallback, middleware and an error hook), `WebhookEventEndpoint` implementing Discord's documented ack contract (`204` acked, `401` bad signature, `400` unparseable, `500` handler failure) with a Fetch-API `handleFetch` helper and an optional `waitUntil` hand-off, `verifyWebhookEventRequest` for Ed25519 verification, and typed payloads for all 12 event names — `APPLICATION_*`, `ENTITLEMENT_*`, `LOBBY_MESSAGE_*` and `GAME_DIRECT_MESSAGE_*`, including the Social SDK lobby message and provisional-DM message shapes.
@@ -11,6 +14,9 @@
 - **OAuth2Builder** with a fully typed, JSDoc'd scope registry: all 32 Discord scopes as `OAuth2Scope`, per-scope `OAuth2ScopeMetadata`/`OAuth2ScopeDescriptions` copy for rendering a consent screen, `OAuth2ScopeCategories`, `OAuth2ScopePresets` (including the Social SDK's presence and communication sets), `RestrictedOAuth2Scopes`, and a fluent builder that validates the scope/grant combination before a user ever sees a broken consent screen. Token operations (`exchangeCode`, `refresh`, `clientCredentials`, `revokeToken`, `getAuthorizationInfo`) are typed (`OAuth2TokenResponse`, `OAuth2AuthorizationInfo`) and throw `OAuth2BuilderError` / `OAuth2RequestError` with machine-readable `code`/`error` fields.
 
 ### Fixed
+- Exact component routing now uses constant-time map lookup, glob matchers are pre-sorted, regex matchers cannot leak `lastIndex` state, and same-named commands can coexist across application command types.
+- Legacy adapter response state is cleaned after dispatch; OAuth callbacks reject missing/mismatched state; autocomplete preserves numeric focused values.
+- Core interaction verification no longer depends on Node's `Buffer`, and the REST client no longer imports Node-only timer primitives.
 - `DiscordRestClient` throws `DiscordRestApiError` for non-2xx responses, exposing `status`, `method`, `path` and `body`. The message format is unchanged, so existing logging keeps working while callers can branch on the status.
 - `sendGameStats` no longer issues any request when there is no `username`, `primary` or `dynamic` — an empty PATCH previously created the Application Identity record as a side effect, and merge mode spent an extra GET.
 - `DiscordRestClient` no longer sends `Content-Type: application/json` on requests without a body, which some strict servers and proxies reject.
@@ -18,6 +24,11 @@
 
 ### Removed
 - The `template/` starter app.
+
+### Breaking changes
+- Package renamed from `@minesa-org/mini-interaction` to `mini-interactions`; optional database, OAuth2, webhook-event, and legacy Node adapter APIs moved to subpath exports.
+- The repository toolchain now uses Bun (`bun install`, `bun test`, `bun run build`); the published runtime remains compatible with Node 20+.
+- `@vercel/functions` is optional and required only when importing `mini-interactions/node`; `mongodb` remains optional and required only when importing `mini-interactions/database`.
 
 ## 0.9.0 - 2026-08-24
 ### Added

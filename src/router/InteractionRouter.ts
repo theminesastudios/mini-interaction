@@ -112,8 +112,8 @@ type RegexComponentEntry = {
 };
 
 export type InteractionRouterOptions = {
-	/** Optional REST client used to commit deferred edits/follow-ups automatically. */
-	rest?: DiscordRestClient;
+	/** Optional REST client (or lazy resolver) used to commit deferred edits/follow-ups automatically. */
+	rest?: DiscordRestClient | (() => DiscordRestClient | undefined);
 };
 
 /**
@@ -351,6 +351,11 @@ export class InteractionRouter {
 		return `${type}:${name}`;
 	}
 
+	private resolveRest(): DiscordRestClient | undefined {
+		const rest = this.options.rest;
+		return typeof rest === "function" ? rest() : rest;
+	}
+
 	private buildHelpers(captured: APIInteractionResponse[]) {
 		return {
 			canRespond: (_interactionId: string) => true,
@@ -358,13 +363,13 @@ export class InteractionRouter {
 			onAck: (response: APIInteractionResponse) => {
 				if (!captured.includes(response)) captured.push(response);
 			},
-			sendFollowUp: this.options.rest
+			sendFollowUp: this.resolveRest()
 				? async (
 						token: string,
 						response: APIInteractionResponse,
 						messageId?: string,
 					) => {
-						const rest = this.options.rest!;
+						const rest = this.resolveRest()!;
 						const data = "data" in response ? response.data ?? {} : {};
 						if (messageId === "@original") {
 							await rest.editOriginal(token, data);

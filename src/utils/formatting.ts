@@ -4,7 +4,7 @@
  * Every helper is a pure string-to-string function so they compose naturally:
  *
  * ```ts
- * import { bold, italic, heading, userMention } from "@minesa-org/mini-interaction";
+ * import { bold, italic, heading, userMention } from "mini-interactions";
  *
  * const text = heading(`Welcome ${userMention(userId)}!`, 2) + "\n" + italic(bold("Enjoy your stay."));
  * ```

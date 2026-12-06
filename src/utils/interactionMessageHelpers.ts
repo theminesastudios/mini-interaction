@@ -1,7 +1,7 @@
-import type {
-	APIInteractionResponseCallbackData,
-	APIMessageComponent,
+import {
 	MessageFlags,
+	type APIInteractionResponseCallbackData,
+	type APIMessageComponent,
 } from "discord-api-types/v10";
 import type {
 	APIContainerComponent,
@@ -47,6 +47,8 @@ export type InteractionMessageData = {
 		| JSONEncodable<TopLevelComponent[]>;
 	embeds?: unknown[]; // Adding embeds to fix type error, though seemingly unused or weakly typed before
 	flags?: MessageFlagLike | MessageFlagLike[];
+	/** Convenience flag for an ephemeral interaction response. */
+	ephemeral?: boolean;
 };
 
 /** Deferred response payload recognised by helper methods. */
@@ -115,9 +117,13 @@ export function normaliseInteractionMessageData(
 		responseData.embeds = data.embeds.map((e: unknown) => resolveJSONEncodable(e));
 	}
 
-	if (data.flags !== undefined) {
-		responseData.flags = normaliseMessageFlags(data.flags);
+	const normalisedFlags = normaliseMessageFlags(data.flags);
+	if (data.ephemeral) {
+		responseData.flags = ((normalisedFlags ?? 0) | MessageFlags.Ephemeral) as MessageFlags;
+	} else if (normalisedFlags !== undefined) {
+		responseData.flags = normalisedFlags;
 	}
+	delete responseData.ephemeral;
 
 	// Automatically handle IsComponentsV2 flag if Components V2 are detected
 	if (responseData.components && Array.isArray(responseData.components)) {

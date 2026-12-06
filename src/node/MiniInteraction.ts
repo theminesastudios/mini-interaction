@@ -41,7 +41,7 @@ import {
 	getOAuthTokens,
 	type DiscordUser,
 	type OAuthTokens,
-} from "../oauth/DiscordOAuth.js";
+} from "../oauth2/DiscordOAuth.js";
 import type {
 	RegisterMetadataResult,
 	RoleConnectionMetadataInput,
@@ -1028,7 +1028,7 @@ export class MiniInteraction {
 	 * Create a Cloudflare Workers handler.
 	 *
 	 * ```ts
-	 * import { MiniInteraction } from "@minesa-org/mini-interaction";
+	 * import { MiniInteraction } from "mini-interactions/node";
 	 * const mini = new MiniInteraction();
 	 * export default {
 	 *   async fetch(request: Request, env: Record<string, string>, ctx: ExecutionContext): Promise<Response> {
@@ -1159,7 +1159,7 @@ export class MiniInteraction {
 	 * Returns a handler that reads HTML from the provided string instead of the filesystem.
 	 *
 	 * ```ts
-	 * import { MiniInteraction } from "@minesa-org/mini-interaction";
+	 * import { MiniInteraction } from "mini-interactions/node";
 	 * import landingHtml from "../index.html";
 	 * const mini = new MiniInteraction();
 	 * export const oauthLanding = mini.cloudflareOAuthVerificationPage({
@@ -1202,7 +1202,7 @@ export class MiniInteraction {
 	 * Returns a handler that renders HTML from strings instead of reading from the filesystem.
 	 *
 	 * ```ts
-	 * import { MiniInteraction } from "@minesa-org/mini-interaction";
+	 * import { MiniInteraction } from "mini-interactions/node";
 	 * import successHtml from "../public/pages/connected.html";
 	 * import failedHtml from "../public/pages/failed.html";
 	 * const mini = new MiniInteraction();

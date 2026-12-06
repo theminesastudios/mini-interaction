@@ -1,453 +1,254 @@
-# 🌌 Mini Interaction
+# mini-interactions
 
-> **Sleek, Modular, and Type-Safe Discord Interactions Framework.**
+**Edge-first, type-safe Discord interactions for modern TypeScript bots.**
 
-Mini Interaction is a high-performance framework designed for building Discord HTTP/Webhook-based bots. It provides a modular architecture that separates concerns, making your bot easier to maintain, test, and scale.
+`mini-interactions` is one install with focused subpath modules: bot creation, signature verification, command routing, components, modals, autocomplete, builders, and Discord REST helpers stay in the edge-safe core, while optional features load only when imported.
 
----
+| Import path | Use it for |
+|---|---|
+| `mini-interactions` | Discord interactions, bot runtime, builders, REST, lobbies, identity profiles |
+| `mini-interactions/database` | Optional MongoDB-backed document storage |
+| `mini-interactions/oauth2` | Discord OAuth2 URLs, token exchange, refresh, revocation, typed scopes |
+| `mini-interactions/webhooks` | Signature-verified Discord webhook event endpoints |
+| `mini-interactions/node` | Legacy Node/Vercel filesystem adapter (`MiniInteraction`) |
 
-## ✨ Features
-
-- **🚀 Modular Router**: Easily map commands, components, and modals to handlers.
-- **⚡ Core V10 Engine**: Native support for Discord API v10 payloads.
-- **🛡️ Type Safety**: Full TypeScript support with rich autocompletion.
-- **🧩 Fluent Builders**: Construct complex messages and components with a premium API.
-- **🔐 Integrated OAuth**: Simple handlers for Discord OAuth2 flows, plus an `OAuth2Builder` with a typed, documented scope registry.
-- **🔗 Linked Channels**: Bind lobbies to guild text channels, relay messages both ways, and mint server invites.
-- **🎮 Game Stats Widgets**: Push player stats onto Discord profiles via the Application Identity Profile API.
-- **📨 Webhook Events**: Typed, signature-verified HTTP events with an ack-correct endpoint.
-- **🗃️ Mini Database**: Lightweight, document-based storage integration.
-
----
-
-## 📦 Installation
+## Install
 
 ```bash
-npm install @minesa-org/mini-interaction
+bun add mini-interactions
+# npm install mini-interactions also works; the runtime only needs Node 20+ or Bun 1.2+
 ```
 
----
+Optional integration dependencies are installed only when their module is used:
 
-## 🛠️ Quick Start
+```bash
+bun add mongodb            # only for mini-interactions/database
+bun add @vercel/functions  # only for the legacy mini-interactions/node adapter
+```
 
-Mini Interaction uses a modular approach with a dedicated Router and Context.
+## A production-shaped bot in one file
 
-### 1. Define your Router
 ```ts
-import { InteractionRouter } from '@minesa-org/mini-interaction';
+import { CommandBuilder, createBot } from "mini-interactions";
 
-const router = new InteractionRouter();
-
-// Register a slash command
-router.onCommand('ping', async (interaction, ctx) => {
-  return ctx.reply({ content: '🏓 Pong!' });
+const bot = createBot({
+  publicKey: process.env.DISCORD_PUBLIC_KEY!,
+  applicationId: process.env.DISCORD_APPLICATION_ID!,
+  token: process.env.DISCORD_BOT_TOKEN!,
+  // Use a guild in development for instant command propagation.
+  guildId: process.env.DISCORD_GUILD_ID,
 });
 
-// Register a component handler
-router.onComponent('my_button', async (interaction, ctx) => {
-  return ctx.reply({ content: 'Button clicked!', ephemeral: true });
+bot.command(
+  new CommandBuilder()
+    .setName("ping")
+    .setDescription("Check whether the bot is alive"),
+  (interaction) => interaction.reply({ content: "Pong!" }),
+);
+
+bot.component("ping:again", (interaction) =>
+  interaction.reply({ content: "Still pong!", ephemeral: true }),
+);
+
+// Next.js / Vercel route handlers:
+export const POST = bot.fetch;
+```
+
+Register builder-defined commands once during deployment — not on every request:
+
+```ts
+// scripts/sync-commands.ts
+import { bot } from "../src/bot.js";
+
+await bot.syncCommands();
+```
+
+`syncCommands()` uses Discord's bulk overwrite endpoint for the configured global or guild scope. Guild registration is recommended while developing because global commands can take time to propagate.
+
+## Cloudflare Workers
+
+The core runtime is edge-safe. Credentials can come from the Worker environment at request time:
+
+```ts
+import { CommandBuilder, createBot } from "mini-interactions";
+
+const bot = createBot();
+
+bot.command(
+  new CommandBuilder().setName("ping").setDescription("Ping"),
+  (interaction) => interaction.reply({ content: "Pong!" }),
+);
+
+export default {
+  fetch(request: Request, env: Record<string, string>) {
+    return bot.fetch(request, env);
+  },
+};
+```
+
+Set `DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID`, and `DISCORD_BOT_TOKEN` as Worker secrets/variables.
+
+## Commands, components, modals, autocomplete
+
+The simple methods delegate to the typed router:
+
+```ts
+bot.command("echo", (interaction) => {
+  const text = interaction.options.getString("text", true);
+  return interaction.reply({ content: text });
+});
+
+bot.userCommand("Inspect User", (interaction) =>
+  interaction.reply({ content: `User: ${interaction.targetUser?.username ?? interaction.data.target_id}` }),
+);
+
+bot.modal("feedback", (interaction) => {
+  const feedback = interaction.getTextFieldValue("feedback_text");
+  return interaction.reply({ content: `Thanks: ${feedback}`, ephemeral: true });
+});
+
+bot.autocomplete("search", async (autocomplete) => {
+  const focused = autocomplete.getFocusedOption();
+  return autocomplete.respond([
+    { name: `Result for ${focused?.value ?? ""}`, value: "result" },
+  ]);
 });
 ```
 
-### 2. Handle Interactions
-```ts
-import { 
-  verifyAndParseInteraction, 
-  InteractionContext, 
-  DiscordRestClient 
-} from '@minesa-org/mini-interaction';
+Handlers receive typed interaction wrappers with `reply`, `deferReply`, `editReply`, `followUp`, and `showModal` helpers. Slow operations should call `deferReply()` explicitly; Discord requires the initial interaction response within three seconds.
 
-const rest = new DiscordRestClient({ 
-  applicationId: process.env.DISCORD_APP_ID, 
-  token: process.env.DISCORD_TOKEN 
-});
-
-// In your web server (e.g., Next.js, Vercel, Express)
-export async function POST(req) {
-  const body = await req.text();
-  const signature = req.headers.get('x-signature-ed25519');
-  const timestamp = req.headers.get('x-signature-timestamp');
-
-  // Verify and parse the interaction
-  const interaction = await verifyAndParseInteraction({
-    body,
-    signature,
-    timestamp,
-    publicKey: process.env.DISCORD_PUBLIC_KEY
-  });
-
-  if (interaction.type === 1) return Response.json({ type: 1 });
-
-  const ctx = new InteractionContext({ interaction, rest });
-  const response = await router.dispatch(interaction, ctx);
-
-  return Response.json(response ?? ctx.deferReply());
-}
-```
-
----
-
-## 🎨 Message Builders
-
-Mini Interaction provides a rich set of builders to create beautiful Discord content.
+## Components and message builders
 
 ```ts
-import { ModalBuilder, TextInputBuilder, TextInputStyle } from '@minesa-org/mini-interaction';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "mini-interactions";
 
-const modal = new ModalBuilder()
-  .setCustomId('feedback_form')
-  .setTitle('Send us Feedback')
-  .addComponents(
-    new TextInputBuilder()
-      .setCustomId('feedback_text')
-      .setLabel('Your Message')
-      .setStyle(TextInputStyle.Paragraph)
-      .setPlaceholder('Tell us what you think...')
-  );
+const row = new ActionRowBuilder().addComponents(
+  new ButtonBuilder()
+    .setCustomId("ping:again")
+    .setLabel("Again")
+    .setStyle(ButtonStyle.Primary),
+);
+
+bot.command("ping", (interaction) =>
+  interaction.reply({ content: "Pong!", components: [row] }),
+);
 ```
 
----
+Builders validate Discord constraints while typing payloads precisely. Components V2 payloads cannot be mixed with legacy `content`, `embeds`, or sticker IDs; the package rejects those combinations before Discord does.
 
-## 📡 Advanced Routing
+## Database module
 
-You can organize your handlers into separate modules for better scalability.
+```bash
+bun add mongodb
+```
 
 ```ts
-// components/modals.ts
-router.onModal('feedback_submit', async (interaction, ctx) => {
-  const feedback = interaction.getTextFieldValue('feedback_text');
-  // Process feedback...
-  return ctx.reply({ content: 'Thank you for your feedback!' });
-});
+import { MiniDatabase, MiniDataBuilder } from "mini-interactions/database";
+
+const userSchema = new MiniDataBuilder()
+  .addField("userId", "string", { required: true })
+  .addField("coins", "number", { default: 0 });
+
+const db = MiniDatabase.fromEnv(userSchema);
+
+await db.set("user-1", { userId: "user-1", coins: 10 });
+const user = await db.get("user-1");
 ```
 
----
+The database module has an optional `mongodb` peer dependency. The core interaction runtime never imports MongoDB.
 
-## 🛡️ Error Handling
+## OAuth2 module
 
-Mini Interaction includes built-in validation to ensure your payloads follow Discord's requirements.
-
-```ts
-import { ValidationError } from '@minesa-org/mini-interaction';
-
-try {
-  const builder = new TextInputBuilder().setCustomId(''); // Too short!
-  builder.toJSON();
-} catch (error) {
-  if (error instanceof ValidationError) {
-    console.error(`Validation failed for ${error.component}: ${error.message}`);
-  }
-}
-```
-
----
-
-## 🔗 Linked Role Metadata
-
-Register application role connection metadata with `mini.registerMetadata(...)`.
+OAuth2 is included in the same package and loaded through its subpath:
 
 ```ts
 import {
-  MiniInteraction,
-  RoleConnectionMetadataTypes,
-} from '@minesa-org/mini-interaction';
+  OAuth2Builder,
+  OAuth2ScopePresets,
+} from "mini-interactions/oauth2";
 
-const mini = new MiniInteraction({
-  applicationId: process.env.DISCORD_APPLICATION_ID,
-});
+const oauth = new OAuth2Builder({
+  clientId: process.env.DISCORD_CLIENT_ID!,
+  clientSecret: process.env.DISCORD_CLIENT_SECRET!,
+  redirectUri: "https://example.com/discord/callback",
+}).addScopes(...OAuth2ScopePresets.SignIn);
 
-await mini.registerMetadata(process.env.DISCORD_BOT_TOKEN!, [
-  {
-    key: 'is_miniapp',
-    name: 'Is Mini App?',
-    description: 'Is the user an assistant?',
-    type: RoleConnectionMetadataTypes.BooleanEqual,
-  },
-]);
+const { url, state } = oauth.build();
+// Redirect the user to `url` and persist `state` for CSRF validation.
+
+const tokens = await oauth.exchangeCode(code);
+const authorization = await oauth.getAuthorizationInfo(tokens.access_token);
 ```
 
-Localization maps use `locale -> string` objects for `name_localizations` and `description_localizations`.
+The scope registry is typed and documented. Invalid combinations are rejected locally with machine-readable errors instead of failing after a user-facing redirect.
 
-```ts
-await mini.registerMetadata(process.env.DISCORD_BOT_TOKEN!, [
-  {
-    key: 'is_miniapp',
-    name: 'Is Mini App?',
-    description: 'Is the user an assistant?',
-    type: RoleConnectionMetadataTypes.BooleanEqual,
-    name_localizations: {
-      tr: 'Mini Uygulama mi?',
-      de: 'Ist Mini-App?',
-    },
-    description_localizations: {
-      tr: 'Kullanici bir assistant mi?',
-      de: 'Benutzer ist ein Assistent?',
-    },
-  },
-]);
-```
-
----
-
-## ✍️ Text Formatting
-
-Compose Discord markdown with pure helper functions:
-
-```ts
-import {
-  bold, italic, heading, codeBlock, spoiler, timestamp,
-  userMention, bulletList, maskLink,
-} from '@minesa-org/mini-interaction';
-
-const content = [
-  heading(`Welcome ${userMention(userId)}!`, 2),
-  italic(bold('Enjoy your stay.')),
-  bulletList([spoiler('secret tip'), maskLink('Docs', 'https://example.com')]),
-  `Event starts ${timestamp(eventDate, 'R')}`,
-].join('\n');
-```
-
----
-
-## 🧵 Messaging Helpers
-
-```ts
-// Create a thread directly in a channel (e.g. forum posts)
-await rest.createThread({ channelId, name: 'Weekly discussion', type: ChannelType.PublicThread });
-
-// Send, then chain follow-up actions
-const msg = await rest.sendMessage({ channelId, content: 'Hello!' });
-await msg.react('🎉');
-await msg.reply('Hi back!');
-await msg.pin();
-await msg.edit({ content: 'Edited!' });
-
-// Webhook messages
-await rest.sendWebhookMessage(webhookId, webhookToken, { content: 'Via webhook' });
-```
-
----
-
-## 🔗 Lobbies & Linked Channels
-
-Link a lobby to a guild text channel so in-game messages show up in Discord and
-Discord replies show up in the game. Players can also mint an invite to the
-server straight from the lobby.
-
-```ts
-import { LobbyMemberFlags } from '@minesa-org/mini-interaction';
-
-// 1. Create the lobby and grant the owner the right to configure the link.
-const lobby = await rest.createLobby({
-  metadata: { mode: 'raid' },
-  members: [{ id: ownerId, flags: LobbyMemberFlags.CanLinkLobby }],
-});
-
-// 2. Link a channel. The acting user needs the CanLinkLobby flag, so this
-//    call takes their OAuth2 **user** token (scope `sdk.social_layer`), not the
-//    bot token.
-await rest.linkChannelToLobby(lobby.id, selectedChannelId, userAccessToken);
-
-// 3. Chat both ways.
-await rest.sendLobbyMessage(lobby.id, { content: 'gg' }, userAccessToken);
-const messages = await rest.getLobbyMessages(lobby.id, userAccessToken, { limit: 50 });
-
-// 4. Unlink, or hand the player an invite to the server.
-await rest.unlinkChannelFromLobby(lobby.id, userAccessToken);
-const { code } = await rest.createLobbyChannelInviteForSelf(lobby.id, userAccessToken);
-```
-
-`linkChannelToLobby`, `unlinkChannelFromLobby`, `sendLobbyMessage`,
-`getLobbyMessages`, `createLobbyChannelInviteForSelf` and `createOrJoinLobby`
-all send a **Bearer** user token instead of `Authorization: Bot …`, because the
-lobby acts on behalf of that user.
-
-Before you ship this, two things are easy to get wrong:
-
-- **Private channels can be linked.** Discord allows any channel the user can
-  access, and its read/write permissions are only enforced *in the Discord
-  client* — so every lobby member can read and post in a linked `#admins`
-  channel from inside the game. In the Social SDK you can gate this with
-  `isViewableAndWriteableByAllMembers`;
-  the HTTP API does not expose that flag, so ask the user to confirm before
-  linking a channel you cannot verify.
-- **Invites cannot be restricted.** Any member of a linked lobby can generate a
-  server invite through `createLobbyChannelInviteForSelf`, regardless of their
-  lobby permissions.
-
-Channel linking is also rate limited hard while your app is unapproved: **20
-calls per 2 hours per application** (`LOBBY_DEVELOPMENT_RATE_LIMITS`), so a
-retry loop in development will exhaust it quickly.
-
----
-
-## 🎮 Game Stats Widgets
-
-Push player stats — rank, playtime, wins, or your own custom stats — onto a
-Discord profile with the Application Identity Profile API. Everything is plain
-HTTP with the bot token, so it works in serverless deployments.
-
-```ts
-await rest.sendGameStats({
-  userId,                  // the player's Discord id
-  providerIssuedUserId,    // the player's id in *your* system (not a snowflake)
-  username: 'johndoe123',
-  primary: {
-    season: 'Season 3',
-    rank_name: 'Silver',
-    playtime_hours: 69.41,
-    total_wins: 57,
-  },
-  dynamic: [{ type: 2, name: 'win_streak', value: 5 }],
-});
-```
-
-`data` is **fully replaced** on every write, so any stat you omit is deleted.
-Pass `mode: 'merge'` to read the stored profile first and keep everything you
-did not touch:
-
-```ts
-await rest.sendGameStats({ userId, providerIssuedUserId, primary: { rank_name: 'Gold' }, mode: 'merge' });
-
-const profile = await rest.getIdentityProfile(userId, providerIssuedUserId);
-```
-
-Requirements:
-
-- The game must be **claimed on Discord** and its widget configured in the
-  Developer Portal under **Games → Widget**.
-- The player must link their account with the `application_identities.write`
-  OAuth2 scope (included automatically in Social SDK scopes).
-- Media URLs must be publicly reachable — Discord's unfurler fetches them
-  server-side, so `localhost`/LAN URLs render as nothing. `sendGameStats`
-  rejects them unless you pass `allowPrivateMediaUrls: true`.
-
-Payloads are validated client-side against Discord's documented limits and
-throw an `ApplicationIdentityProfileError` carrying a machine-readable `code`
-(`payload_too_large`, `too_many_dynamic_fields`, `string_value_too_long`, …).
-
----
-
-## 📨 Webhook Events
-
-Webhook Events are one-way HTTP events Discord posts to your app when something
-happens — an app being authorized or deauthorized, entitlements changing, lobby
-messages, game direct messages. Unlike interactions they are **not realtime and
-not ordered**, and Discord retries failures, so keep handlers idempotent.
-
-Add your URL in the app's Developer Portal under **Webhooks → Endpoint URL**,
-then wire up an endpoint:
+## Webhook events module
 
 ```ts
 import {
   WebhookEventEndpoint,
   WebhookEventRouter,
   WebhookEventType,
-} from '@minesa-org/mini-interaction';
+} from "mini-interactions/webhooks";
 
 const router = new WebhookEventRouter()
   .on(WebhookEventType.ApplicationAuthorized, (payload) => {
-    // payload.event.data is typed from the event name
-    console.log('authorized', payload.event.data?.user.id);
+    console.log("authorized", payload.event.data?.user.id);
   })
-  .on(WebhookEventType.ApplicationDeauthorized, (payload) => {
-    // Social SDK: the only out-of-game signal that a link was revoked.
-    return unlinkAccount(payload.event.data!.user.id);
-  })
-  .onAny((payload) => console.log('unhandled event', payload.event.type))
-  .onError((error) => console.error('webhook event failed', error));
+  .on(WebhookEventType.ApplicationDeauthorized, async (payload) => {
+    await unlinkAccount(payload.event.data!.user.id);
+  });
 
 const endpoint = new WebhookEventEndpoint({
   publicKey: process.env.DISCORD_PUBLIC_KEY!,
   router,
 });
 
-// Fetch-API runtimes: Cloudflare Workers, Bun, Deno, Vercel Edge
-export async function POST(request: Request) {
-  return endpoint.handleFetch(request);
-}
+export const POST = (request: Request) => endpoint.handleFetch(request);
 ```
 
-`handleFetch` answers with a bodiless **`204`**, **`401`** when the Ed25519
-signature is missing or invalid, **`400`** for an unparseable body, and **`500`**
-when a handler throws. Discord signs every delivery — including the `PING` it
-sends when you save the URL — and routinely probes endpoints with deliberately
-invalid signatures, so verification always runs before your handlers.
+Webhook events are signed, retried, unordered, and not realtime. Keep handlers idempotent and heavy work behind `waitUntil` where your platform supports it.
 
-Handlers run **before** the ack. To push heavier work past it, pass `waitUntil`:
+## Legacy Node/Vercel adapter
+
+Existing filesystem-discovery bots can use the compatibility adapter without forcing Node/Vercel dependencies into the edge-safe core:
+
+```bash
+bun add @vercel/functions
+```
 
 ```ts
-const endpoint = new WebhookEventEndpoint({
-  publicKey: process.env.DISCORD_PUBLIC_KEY!,
-  router,
-  waitUntil: (promise) => vercelWaitUntil(promise), // ctx.waitUntil on Workers
+import { MiniInteraction } from "mini-interactions/node";
+
+const mini = new MiniInteraction({
+  commandsDirectory: "commands",
+  componentsDirectory: "components",
 });
+
+export default mini.createNodeHandler();
 ```
 
-Either way, keep the response inside Discord's **3 second** budget: it retries
-with exponential backoff for up to 10 minutes, and stops sending events if you
-fail too often. On non-Fetch servers,
-`endpoint.handle({ body, signature, timestamp })` returns just
-`{ status, body }` for you to apply yourself.
+New projects should prefer `createBot` from `mini-interactions`.
 
----
+## Architecture
 
-## 🔐 OAuth2
-
-`OAuth2Builder` builds authorization URLs and talks to the token, revocation and
-`@me` endpoints with typed responses.
-
-```ts
-import { OAuth2Builder, OAuth2Scope, OAuth2ScopePresets } from '@minesa-org/mini-interaction';
-
-const oauth = new OAuth2Builder({
-  clientId: process.env.DISCORD_CLIENT_ID!,
-  clientSecret: process.env.DISCORD_CLIENT_SECRET!,
-  redirectUri: 'https://example.com/api/discord-oauth-callback',
-}).addScopes(...OAuth2ScopePresets.SignIn);
-
-const { url, state } = oauth.build();       // redirect the user here, store `state`
-const tokens = await oauth.exchangeCode(code); // then: refresh, revoke, getAuthorizationInfo
+```text
+mini-interactions            edge-safe interaction runtime + REST/builders
+mini-interactions/database   optional MongoDB persistence
+mini-interactions/oauth2     OAuth2 client and typed scope registry
+mini-interactions/webhooks   webhook event verification and routing
+mini-interactions/node       legacy Node/Vercel compatibility layer
 ```
 
-Presets cover the flows you actually build: `Minimal`, `SignIn`,
-`SignInWithGuilds`, `Bot`, `Webhook`, `RoleConnection`, plus the Social SDK's
-`SocialPresence` and — for lobbies and **Linked Channels** —
-`SocialCommunication` (`openid sdk.social_layer`).
+The core package has no MongoDB, Node filesystem, or Vercel-specific runtime dependency. Module boundaries use structural interfaces, so `OAuthTokenStorage` can use `mini-interactions/database` or your own database implementation.
 
-Scopes are a typed registry, and every one carries copy you can render on a
-consent screen instead of asking for capabilities blind:
+## Security notes
 
-```ts
-OAuth2Scope.GuildsJoin;             // "guilds.join"
-OAuth2ScopeDescriptions[OAuth2Scope.GuildsJoin];
-// "Add you to a server."
+- Every interaction request is Ed25519-verified before dispatch.
+- Ping interactions are answered before application handlers run.
+- OAuth state must be validated by your callback flow; never exchange a code when the state cookie/query parameter is absent or mismatched.
+- Bot tokens and client secrets belong in platform secrets, not in source control.
 
-OAuth2ScopeMetadata[OAuth2Scope.GuildsJoin];
-// { description: "…", category: "identity", restricted: false }
+## License
 
-requiresOAuth2ScopeApproval(OAuth2ScopePresets.SocialCommunication); // true — needs an access request
-```
-
-Use `oauth.describeScopes()` to get the requested scopes grouped by category, or
-`OAuth2ScopeCategories` for the full catalogue.
-
-Mistakes Discord would reject are caught before the user sees anything:
-`role_connections.write` with the implicit grant, a missing `redirect_uri`, an
-empty scope list, or a team-owned app asking for more than `identify` and
-`applications.commands.update` on client credentials. Those throw
-`OAuth2BuilderError` with a machine-readable `code`; anything the API itself
-rejects throws `OAuth2RequestError` with `status`, `error` and
-`errorDescription`.
-
-A few behaviours worth knowing: revocation is **authorization-wide** — revoking
-either token kills every token from that authorization — and users can decline
-individual scopes, so read back what you actually got with
-`getAuthorizationInfo(accessToken)` rather than assuming the request was granted
-in full.
-
----
-
-## 📜 License
-
-MIT © [Minesa](https://github.com/minesa-org)
+MIT © Minesa

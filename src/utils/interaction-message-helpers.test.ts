@@ -24,3 +24,13 @@ test("interaction responses allow pure Components V2 payloads", () => {
 	const payload = normaliseInteractionMessageData({ components: [container as never] });
 	assert.equal((payload?.flags as number) & 32768, 32768);
 });
+
+test("ephemeral convenience maps to Discord message flags", () => {
+	const payload = normaliseInteractionMessageData({
+		content: "private",
+		ephemeral: true,
+	});
+
+	assert.equal(payload?.flags, 64);
+	assert.equal("ephemeral" in payload!, false);
+});

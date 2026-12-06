@@ -1,63 +1,92 @@
 {
-  "name": "@minesa-org/mini-interaction",
-  "version": "0.14.0",
-  "description": "Mini interaction, connecting your app with Discord via HTTP-interaction (Vercel + Cloudflare Workers support).",
+  "name": "mini-interactions",
+  "version": "0.15.0",
+  "description": "Edge-first, type-safe Discord interactions for modern TypeScript bots.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./database": {
+      "types": "./dist/database/index.d.ts",
+      "import": "./dist/database/index.js"
+    },
+    "./oauth2": {
+      "types": "./dist/oauth2/index.d.ts",
+      "import": "./dist/oauth2/index.js"
+    },
+    "./webhooks": {
+      "types": "./dist/webhooks/index.d.ts",
+      "import": "./dist/webhooks/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "MIGRATION.md"
   ],
+  "sideEffects": false,
   "scripts": {
-    "build": "tsc --project tsconfig.json",
-    "postbuild": "tsx scripts/postbuild.ts",
+    "build": "bun scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "prepare": "npm run build",
-    "patch": "npm version patch",
-    "publish:npm": "npm publish",
-    "publish:gh": "npm publish --registry=https://npm.pkg.github.com",
-    "test": "tsx --test $(find src -name '*.test.ts' -type f)",
-    "lint:type": "tsc --noEmit"
+    "test": "bun test",
+    "verify": "bun run typecheck && bun test && bun run build",
+    "prepublishOnly": "bun run verify"
   },
   "publishConfig": {
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/minesa-org/mini-interaction.git"
+    "url": "git+https://github.com/theminesastudios/mini-interaction.git"
   },
   "keywords": [
     "discord",
     "interactions",
-    "http-interaction",
-    "vercel",
+    "bot",
     "cloudflare-workers",
+    "vercel",
+    "bun",
     "typescript"
   ],
   "author": "Minesa",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/minesa-org/mini-interaction/issues"
+    "url": "https://github.com/theminesastudios/mini-interaction/issues"
   },
-  "homepage": "https://github.com/minesa-org/mini-interaction#readme",
+  "homepage": "https://github.com/theminesastudios/mini-interaction#readme",
   "dependencies": {
-    "@vercel/functions": "^1.6.0",
     "discord-api-types": "^0.38.32",
     "discord-interactions": "^4.4.0"
   },
-  "devDependencies": {
-    "@types/node": "^24.10.0",
-    "tsx": "^4.20.6",
-    "typescript": "^5.9.3"
-  },
   "peerDependencies": {
+    "@vercel/functions": "^1.6.0",
     "mongodb": "^7.0.0"
   },
   "peerDependenciesMeta": {
+    "@vercel/functions": {
+      "optional": true
+    },
     "mongodb": {
       "optional": true
     }
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "typescript": "^5.9.3",
+    "@vercel/functions": "^1.6.0"
+  },
+  "engines": {
+    "node": ">=20",
+    "bun": ">=1.2"
   }
 }

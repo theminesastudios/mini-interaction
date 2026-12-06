@@ -14,6 +14,6 @@ export async function verifyAndParseInteraction(request: VerifyInteractionReques
     throw new Error('[InteractionVerifier] invalid interaction signature');
   }
 
-  const bodyText = typeof request.body === 'string' ? request.body : Buffer.from(request.body).toString('utf8');
+  const bodyText = typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body);
   return JSON.parse(bodyText) as APIInteraction;
 }

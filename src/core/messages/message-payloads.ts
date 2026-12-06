@@ -11,7 +11,7 @@ import {
 
 export type DiscordMessageFile = {
 	name: string;
-	data: ArrayBuffer | Blob | Buffer | Uint8Array;
+	data: ArrayBuffer | Blob | Uint8Array;
 	contentType?: string;
 };
 
