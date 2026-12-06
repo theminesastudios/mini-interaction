@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 
-import { createBot, defineCommand, defineComponent } from "./bot.js";
+import { command, component, createBot, defineCommand, defineComponent } from "./bot.js";
 import { CommandBuilder } from "./commands/CommandBuilder.js";
 
 const timestamp = "1700000000";
@@ -182,11 +182,11 @@ test("generated module manifests register command payloads and handlers", async 
 	};
 	const bot = createBot({ publicKey, applicationId: "app", token: "token", fetchImplementation });
 	bot.modules({
-		commands: [defineCommand({
-			data: new CommandBuilder().setName("manifest_ping").setDescription("Manifest ping"),
-			handler: (interaction) => interaction.reply({ content: "manifest pong" }),
-		})],
-		components: [defineComponent({ customId: "manifest_button", handler: (interaction) => interaction.reply({ content: "ok" }) })],
+		commands: [command(
+			new CommandBuilder().setName("manifest_ping").setDescription("Manifest ping"),
+			(interaction) => interaction.reply({ content: "manifest pong" }),
+		)],
+		components: [component("manifest_button", (interaction) => interaction.reply({ content: "ok" }))],
 		modals: [],
 	});
 
@@ -194,4 +194,18 @@ test("generated module manifests register command payloads and handlers", async 
 	assert.equal(calls[0], "https://discord.com/api/v10/applications/app/commands");
 	const response = await bot.fetch(await signedRequest(commandBody("manifest_ping")));
 	assert.deepEqual(await response.json(), { type: 4, data: { content: "manifest pong" } });
+});
+
+test("define helpers still accept object-shaped modules", () => {
+	const commandModule = defineCommand({
+		data: new CommandBuilder().setName("legacy_ping").setDescription("Legacy ping"),
+		handler: (interaction) => interaction.reply({ content: "pong" }),
+	});
+	const componentModule = defineComponent({
+		customId: "legacy_button",
+		handler: (interaction) => interaction.reply({ content: "ok" }),
+	});
+
+	assert.equal(typeof commandModule.handler, "function");
+	assert.equal(componentModule.customId, "legacy_button");
 });

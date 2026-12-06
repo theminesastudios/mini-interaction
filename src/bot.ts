@@ -405,6 +405,49 @@ export function createBot(options: CreateBotOptions = {}): MiniBot {
 	return new MiniBot(options);
 }
 
+
+/** Creates a file-based slash command module with positional, contextual handler types. */
+export function command(
+	data: CommandBuilder | RESTPostAPIChatInputApplicationCommandsJSONBody,
+	handler: ChatInputHandler,
+): BotCommandModule {
+	return { data, handler };
+}
+
+/** Creates a file-based user context menu module with positional, contextual handler types. */
+export function userCommand(
+	data: UserCommandBuilder | RESTPostAPIContextMenuApplicationCommandsJSONBody,
+	handler: UserMenuHandler,
+): BotCommandModule {
+	return { data, handler };
+}
+
+/** Creates a file-based message context menu module with positional, contextual handler types. */
+export function messageCommand(
+	data: MessageCommandBuilder | RESTPostAPIContextMenuApplicationCommandsJSONBody,
+	handler: MessageMenuHandler,
+): BotCommandModule {
+	return { data, handler };
+}
+
+/** Creates a file-based entry point command module with positional, contextual handler types. */
+export function entryPointCommand(
+	data: AppCommandBuilder | RESTPostAPIPrimaryEntryPointApplicationCommandJSONBody,
+	handler: EntryPointHandler,
+): BotCommandModule {
+	return { data, handler };
+}
+
+/** Creates a file-based component module with positional, contextual handler types. */
+export function component(customId: string, handler: ComponentHandler): BotComponentModule {
+	return { customId, handler };
+}
+
+/** Creates a file-based modal module with positional, contextual handler types. */
+export function modal(customId: string, handler: ModalHandler): BotModalModule {
+	return { customId, handler };
+}
+
 /** Identity helper that gives file-based command modules contextual handler types. */
 export function defineCommand(command: {
 	data: CommandBuilder | RESTPostAPIChatInputApplicationCommandsJSONBody;
