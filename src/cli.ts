@@ -9,7 +9,8 @@ type GenerateOptions = {
 	out: string;
 };
 
-function parseArgs(argv: string[]): GenerateOptions {
+function parseArgs(argv: string[]): { options: GenerateOptions; explicit: Set<keyof GenerateOptions> } {
+	const explicit = new Set<keyof GenerateOptions>();
 	const options: GenerateOptions = {
 		commands: "src/commands",
 		components: "src/components",
@@ -24,21 +25,26 @@ function parseArgs(argv: string[]): GenerateOptions {
 		const value = argv[index + 1];
 		if (!value || !(key in options)) throw new Error(`Unknown or incomplete option: ${arg}`);
 		options[key] = value;
+		explicit.add(key);
 		index += 1;
 	}
-	return options;
+	return { options, explicit };
 }
 
-async function walk(directory: string): Promise<string[]> {
+async function walk(directory: string, required = false): Promise<string[]> {
 	let entries;
 	try {
 		entries = await readdir(directory, { withFileTypes: true });
-	} catch {
+	} catch (error) {
+		if (required) {
+			const detail = error instanceof Error ? error.message : String(error);
+			throw new Error(`[mini-interactions] Cannot read module directory ${directory}: ${detail}`);
+		}
 		return [];
 	}
 	const files = await Promise.all(entries.map(async (entry) => {
 		const resolved = path.join(directory, entry.name);
-		return entry.isDirectory() ? walk(resolved) : [resolved];
+		return entry.isDirectory() ? walk(resolved, required) : [resolved];
 	}));
 	return files.flat().filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts") && !file.includes(".test."));
 }
@@ -49,7 +55,7 @@ function importPath(outFile: string, sourceFile: string): string {
 	return relative.replace(/\.ts$/, ".js");
 }
 
-async function generate(options: GenerateOptions): Promise<void> {
+async function generate(options: GenerateOptions, explicit: Set<keyof GenerateOptions>): Promise<void> {
 	const cwd = process.cwd();
 	const outFile = path.resolve(cwd, options.out);
 	const groups = await Promise.all([
@@ -58,7 +64,7 @@ async function generate(options: GenerateOptions): Promise<void> {
 		["modals", options.modals] as const,
 	].map(async ([name, directory]) => [
 		name,
-		(await walk(path.resolve(cwd, directory))).filter((file) => path.resolve(file) !== outFile).sort(),
+		(await walk(path.resolve(cwd, directory), explicit.has(name))).filter((file) => path.resolve(file) !== outFile).sort(),
 	] as const));
 
 	const imports: string[] = [];
@@ -74,7 +80,8 @@ async function generate(options: GenerateOptions): Promise<void> {
 	console.log(`[mini-interactions] generated ${path.relative(cwd, outFile)} (${groups.map(([n,f]) => `${n}=${f.length}`).join(" ")})`);
 }
 
-generate(parseArgs(process.argv.slice(2))).catch((error) => {
+const { options, explicit } = parseArgs(process.argv.slice(2));
+generate(options, explicit).catch((error) => {
 	console.error(error instanceof Error ? error.message : error);
 	process.exit(1);
 });
