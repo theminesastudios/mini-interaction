@@ -11,6 +11,12 @@ import assert from "node:assert/strict";
  */
 import {
 	ApplicationIdentityProfileError,
+	command,
+	component,
+	entryPointCommand,
+	messageCommand,
+	modal,
+	userCommand,
 	DiscordRestApiError,
 	DiscordRestClient,
 	DynamicFieldType,
@@ -26,6 +32,12 @@ test("the package barrel re-exports the Game Stats surface", () => {
 	assert.equal(typeof DiscordRestApiError, "function");
 	assert.equal(typeof ApplicationIdentityProfileError, "function");
 	assert.equal(typeof isPublicMediaUrl, "function");
+	assert.equal(typeof command, "function");
+	assert.equal(typeof userCommand, "function");
+	assert.equal(typeof messageCommand, "function");
+	assert.equal(typeof entryPointCommand, "function");
+	assert.equal(typeof component, "function");
+	assert.equal(typeof modal, "function");
 	assert.equal(DynamicFieldType.Media, 3);
 
 	// Types must resolve through the barrel too, not just the values.

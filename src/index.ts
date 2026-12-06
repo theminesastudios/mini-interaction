@@ -1,4 +1,4 @@
-export { MiniBot, createBot, defineCommand, defineUserCommand, defineMessageCommand, defineEntryPointCommand, defineComponent, defineModal } from "./bot.js";
+export { MiniBot, createBot, command, userCommand, messageCommand, entryPointCommand, component, modal, defineCommand, defineUserCommand, defineMessageCommand, defineEntryPointCommand, defineComponent, defineModal } from "./bot.js";
 export type {
 	BotCommandModule,
 	BotComponentModule,

@@ -83,22 +83,30 @@ bunx mini-interactions generate
 
 ```ts
 // src/commands/ping.ts
-import { CommandBuilder, defineCommand } from "mini-interactions";
+import { CommandBuilder, command } from "mini-interactions";
 
-export const ping = defineCommand({
-  data: new CommandBuilder().setName("ping").setDescription("Ping"),
-  handler: (interaction) => interaction.reply({ content: "Pong!" }),
-});
+export const ping = command(
+  new CommandBuilder().setName("ping").setDescription("Ping"),
+  (interaction) => interaction.reply({ content: "Pong!" }),
+);
+```
+
+```ts
+// src/components/ping_again.ts
+import { component } from "mini-interactions";
+
+export const pingAgain = component("ping_again", (interaction) =>
+  interaction.reply({ content: "Pong again!" }),
+);
 ```
 
 ```ts
 // src/modals/feedback.ts
-import { defineModal } from "mini-interactions";
+import { modal } from "mini-interactions";
 
-export const feedback = defineModal({
-  customId: "feedback",
-  handler: (interaction) => interaction.reply({ content: "Thanks!" }),
-});
+export const feedback = modal("feedback", (interaction) =>
+  interaction.reply({ content: "Thanks!" }),
+);
 ```
 
 Register the generated manifest once where the bot is created:
@@ -113,7 +121,7 @@ registerMiniInteractions(bot);
 export const POST = bot.fetch;
 ```
 
-Use the same manifest in a deployment script before calling `bot.syncCommands()`. The generator scans `src/commands`, `src/components`, and `src/modals` by default; pass `--commands`, `--components`, `--modals`, or `--out` to customize paths. Generated imports are static, so edge/serverless bundlers can trace every handler without filesystem access. `defineCommand`, context-menu `define*Command` helpers, `defineComponent`, and `defineModal` provide typed handlers.
+Use the same manifest in a deployment script before calling `bot.syncCommands()`. The generator scans `src/commands`, `src/components`, and `src/modals` by default; pass `--commands`, `--components`, `--modals`, or `--out` to customize paths. Generated imports are static, so edge/serverless bundlers can trace every handler without filesystem access. `command`, `component`, and `modal` are the shortest typed module factories; context-menu commands use `userCommand`, `messageCommand`, or `entryPointCommand`. The object-shaped `define*` helpers remain available for existing code.
 
 ## Cloudflare Workers
 
