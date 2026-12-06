@@ -176,7 +176,9 @@ export class InteractionRouter {
 					this.globComponentEntries.splice(insertAt, 0, entry);
 				}
 			} else {
-				this.exactComponentHandlers.set(customIdOrPattern, handler);
+				if (!this.exactComponentHandlers.has(customIdOrPattern)) {
+					this.exactComponentHandlers.set(customIdOrPattern, handler);
+				}
 			}
 		} else {
 			this.regexComponentEntries.push({ matcher: new RegExp(customIdOrPattern.source, customIdOrPattern.flags), handler });

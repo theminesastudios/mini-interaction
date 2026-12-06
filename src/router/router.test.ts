@@ -119,6 +119,7 @@ test("component matching prefers exact ids over globs over regexes", async () =>
 	router.onComponent(/^ticket:\d+$/, async () => ({ type: 4, data: { content: "regex-ticket" } }));
 	router.onComponent("config:*", async () => ({ type: 4, data: { content: "glob" } }));
 	router.onComponent("config:advanced", async () => ({ type: 4, data: { content: "exact" } }));
+	router.onComponent("config:advanced", async () => ({ type: 4, data: { content: "duplicate-last" } }));
 
 	function component(customId: string): APIMessageComponentInteraction {
 		return {
