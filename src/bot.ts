@@ -34,6 +34,27 @@ import {
 
 export type BotEnvironment = Record<string, string | undefined>;
 
+export type BotCommandModule = {
+	data: BotCommandPayload | { toJSON(): BotCommandPayload };
+	handler: ChatInputHandler | UserMenuHandler | MessageMenuHandler | EntryPointHandler;
+};
+
+export type BotComponentModule = {
+	customId: string;
+	handler: ComponentHandler;
+};
+
+export type BotModalModule = {
+	customId: string;
+	handler: ModalHandler;
+};
+
+export type BotModuleManifest = {
+	commands?: readonly unknown[];
+	components?: readonly unknown[];
+	modals?: readonly unknown[];
+};
+
 export type CreateBotOptions = {
 	publicKey?: string;
 	applicationId?: string;
@@ -135,6 +156,47 @@ export class MiniBot {
 		const payload = nameOrCommand.toJSON();
 		this.setCommandPayload(payload);
 		this.router.onEntryPointCommand(payload.name, handler);
+		return this;
+	}
+
+	/**
+	 * Registers a file-module command and stores its payload for `syncCommands()`.
+	 * Generated manifests call this through {@link modules}.
+	 */
+	commandModule(command: BotCommandModule): this {
+		const data = command.data as BotCommandPayload | { toJSON(): BotCommandPayload };
+		const payload = typeof (data as { toJSON?: unknown }).toJSON === "function"
+			? (data as { toJSON(): BotCommandPayload }).toJSON()
+			: data as BotCommandPayload;
+		this.setCommandPayload(payload);
+
+		switch (payload.type ?? ApplicationCommandType.ChatInput) {
+			case ApplicationCommandType.User:
+				this.router.onUserCommand(payload.name, command.handler as UserMenuHandler);
+				break;
+			case ApplicationCommandType.Message:
+				this.router.onMessageCommand(payload.name, command.handler as MessageMenuHandler);
+				break;
+			case ApplicationCommandType.PrimaryEntryPoint:
+				this.router.onEntryPointCommand(payload.name, command.handler as EntryPointHandler);
+				break;
+			default:
+				this.router.onCommand(payload.name, command.handler as ChatInputHandler);
+		}
+		return this;
+	}
+
+	/** Registers generated/discovered command, component, and modal modules. */
+	modules(manifest: BotModuleManifest): this {
+		for (const command of manifest.commands ?? []) {
+			if (this.isCommandModule(command)) this.commandModule(command);
+		}
+		for (const component of manifest.components ?? []) {
+			if (this.isHandlerModule(component)) this.component(component.customId, component.handler);
+		}
+		for (const modal of manifest.modals ?? []) {
+			if (this.isHandlerModule(modal)) this.modal(modal.customId, modal.handler);
+		}
 		return this;
 	}
 
@@ -249,6 +311,21 @@ export class MiniBot {
 			method: "PUT",
 			body: JSON.stringify([...this.commandPayloads.values()]),
 		});
+	}
+
+	private isCommandModule(value: unknown): value is BotCommandModule {
+		return typeof value === "object" && value !== null && "data" in value && "handler" in value;
+	}
+
+	private isHandlerModule(value: unknown): value is BotComponentModule & BotModalModule {
+		return (
+			typeof value === "object" &&
+			value !== null &&
+			"customId" in value &&
+			"handler" in value &&
+			typeof (value as { customId: unknown }).customId === "string" &&
+			typeof (value as { handler: unknown }).handler === "function"
+		);
 	}
 
 	private setCommandPayload(payload: BotCommandPayload): void {

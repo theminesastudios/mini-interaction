@@ -1,5 +1,12 @@
 export { MiniBot, createBot } from "./bot.js";
-export type { BotEnvironment, CreateBotOptions } from "./bot.js";
+export type {
+	BotCommandModule,
+	BotComponentModule,
+	BotEnvironment,
+	BotModalModule,
+	BotModuleManifest,
+	CreateBotOptions,
+} from "./bot.js";
 export {
 	CommandBuilder,
 	CommandContext,

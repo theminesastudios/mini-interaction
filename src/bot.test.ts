@@ -137,3 +137,25 @@ test("request-time environment credentials enable deferred follow-ups", async ()
 		"https://discord.com/api/v10/webhooks/app/token/messages/@original",
 	]);
 });
+
+test("generated module manifests register command payloads and handlers", async () => {
+	const calls: string[] = [];
+	const fetchImplementation: typeof fetch = async (url) => {
+		calls.push(String(url));
+		return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+	};
+	const bot = createBot({ publicKey, applicationId: "app", token: "token", fetchImplementation });
+	bot.modules({
+		commands: [{
+			data: new CommandBuilder().setName("manifest_ping").setDescription("Manifest ping"),
+			handler: (interaction) => interaction.reply({ content: "manifest pong" }),
+		}],
+		components: [{ customId: "manifest_button", handler: (interaction) => interaction.reply({ content: "ok" }) }],
+		modals: [],
+	});
+
+	await bot.syncCommands();
+	assert.equal(calls[0], "https://discord.com/api/v10/applications/app/commands");
+	const response = await bot.fetch(await signedRequest(commandBody("manifest_ping")));
+	assert.deepEqual(await response.json(), { type: 4, data: { content: "manifest pong" } });
+});
