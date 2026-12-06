@@ -31,6 +31,9 @@ jobs:
 
       - run: bun run verify
 
+      - name: Install npm with staged publishing support
+        run: npm install --global npm@latest
+
       - run: npm stage publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
