@@ -34,6 +34,10 @@ import {
 
 export type BotEnvironment = Record<string, string | undefined>;
 
+export type BotExecutionContext = {
+	waitUntil?: (promise: Promise<unknown>) => void;
+};
+
 export type BotCommandModule = {
 	data: BotCommandPayload | { toJSON(): BotCommandPayload };
 	handler: ChatInputHandler | UserMenuHandler | MessageMenuHandler | EntryPointHandler;
@@ -237,6 +241,7 @@ export class MiniBot {
 	readonly fetch = async (
 		request: Request,
 		env: BotEnvironment = {},
+		executionContext?: BotExecutionContext,
 	): Promise<Response> => {
 		if (request.method !== "POST") {
 			return Response.json({ error: "Method not allowed" }, { status: 405 });
@@ -277,7 +282,7 @@ export class MiniBot {
 				interaction,
 				rest: this.getRestClient(credentials),
 			});
-			const response = await this.router.dispatch(interaction, context);
+			const response = await this.router.dispatch(interaction, context, executionContext);
 			return Response.json(response ?? this.defaultResponse(interaction, context));
 		} catch (error) {
 			console.error("[mini-interactions] interaction handler failed", error);

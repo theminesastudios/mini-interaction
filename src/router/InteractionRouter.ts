@@ -1,5 +1,6 @@
 import {
 	ApplicationCommandType,
+	InteractionResponseType,
 	InteractionType,
 	type APIInteraction,
 	type APIInteractionResponse,
@@ -111,6 +112,15 @@ type RegexComponentEntry = {
 	handler: ComponentHandler;
 };
 
+export type RouterExecutionContext = {
+	waitUntil?: (promise: Promise<unknown>) => void;
+};
+
+type InitialResponseLifecycle = {
+	initialResponseCommitted: boolean;
+	followUpSent: boolean;
+};
+
 export type InteractionRouterOptions = {
 	/** Optional REST client (or lazy resolver) used to commit deferred edits/follow-ups automatically. */
 	rest?: DiscordRestClient | (() => DiscordRestClient | undefined);
@@ -218,10 +228,11 @@ export class InteractionRouter {
 	async dispatch(
 		interaction: APIInteraction,
 		ctx: InteractionContext,
+		executionContext?: RouterExecutionContext,
 	): Promise<APIInteractionResponse | void> {
 		try {
 			if (this.middleware.length === 0) {
-				return await this.handle(interaction, ctx);
+				return await this.handle(interaction, ctx, executionContext);
 			}
 
 			let index = -1;
@@ -230,7 +241,7 @@ export class InteractionRouter {
 				if (index < this.middleware.length) {
 					return this.middleware[index](interaction, ctx, run);
 				}
-				return this.handle(interaction, ctx);
+				return this.handle(interaction, ctx, executionContext);
 			};
 
 			return await run();
@@ -243,72 +254,72 @@ export class InteractionRouter {
 	private async handle(
 		interaction: APIInteraction,
 		ctx: InteractionContext,
-	): Promise<APIInteractionResponse | void> {			if (interaction.type === InteractionType.ApplicationCommand) {
-				const entry =
-					interaction.data.name !== undefined
-						? this.commandHandlers.get(
-								this.commandKey(interaction.data.type, interaction.data.name),
-							)
-						: undefined;
+		executionContext?: RouterExecutionContext,
+	): Promise<APIInteractionResponse | void> {
+		if (interaction.type === InteractionType.ApplicationCommand) {
+			const entry =
+				interaction.data.name !== undefined
+					? this.commandHandlers.get(
+							this.commandKey(interaction.data.type, interaction.data.name),
+						)
+					: undefined;
 
-				if (!entry || entry.type !== interaction.data.type) {
-					return this.fallbackHandler?.(interaction, ctx);
-				}
-
-				const captured: APIInteractionResponse[] = [];
-				const helpers = this.buildHelpers(captured);
-				let result: APIInteractionResponse | void;
-
-				switch (interaction.data.type) {
-					case ApplicationCommandType.ChatInput:
-						result = await (entry.handler as ChatInputHandler)(
-							createCommandInteraction(interaction as never, helpers),
-							ctx,
-						);
-						break;
-					case ApplicationCommandType.User:
-						result = await (entry.handler as UserMenuHandler)(
-							createUserContextMenuInteraction(interaction as never, helpers),
-							ctx,
-						);
-						break;
-					case ApplicationCommandType.Message:
-						result = await (entry.handler as MessageMenuHandler)(
-							createMessageContextMenuInteraction(interaction as never, helpers),
-							ctx,
-						);
-						break;
-					case ApplicationCommandType.PrimaryEntryPoint:
-						result = await (entry.handler as EntryPointHandler)(
-							createAppCommandInteraction(interaction as never, helpers),
-							ctx,
-						);
-						break;
-					default:
-						return this.fallbackHandler?.(interaction, ctx);
-				}
-
-				return result ?? captured[0];
+			if (!entry || entry.type !== interaction.data.type) {
+				return this.fallbackHandler?.(interaction, ctx);
 			}
+
+			return this.runCapturedHandler(
+				interaction,
+				executionContext,
+				(helpers) => {
+					switch (interaction.data.type) {
+						case ApplicationCommandType.ChatInput:
+							return (entry.handler as ChatInputHandler)(
+								createCommandInteraction(interaction as never, helpers),
+								ctx,
+							);
+						case ApplicationCommandType.User:
+							return (entry.handler as UserMenuHandler)(
+								createUserContextMenuInteraction(interaction as never, helpers),
+								ctx,
+							);
+						case ApplicationCommandType.Message:
+							return (entry.handler as MessageMenuHandler)(
+								createMessageContextMenuInteraction(interaction as never, helpers),
+								ctx,
+							);
+						case ApplicationCommandType.PrimaryEntryPoint:
+							return (entry.handler as EntryPointHandler)(
+								createAppCommandInteraction(interaction as never, helpers),
+								ctx,
+							);
+						default:
+							return this.fallbackHandler?.(interaction, ctx);
+					}
+				},
+			);
+		}
 
 		if (interaction.type === InteractionType.MessageComponent) {
 			const handler = this.matchComponent(interaction.data.custom_id);
 			if (!handler) return this.fallbackHandler?.(interaction, ctx);
 
-			const captured: APIInteractionResponse[] = [];
-			const wrapped = createMessageComponentInteraction(interaction, this.buildHelpers(captured));
-			const result = await handler(wrapped, ctx);
-			return result ?? captured[0];
+			return this.runCapturedHandler(
+				interaction,
+				executionContext,
+				(helpers) => handler(createMessageComponentInteraction(interaction, helpers), ctx),
+			);
 		}
 
 		if (interaction.type === InteractionType.ModalSubmit) {
 			const handler = this.modalHandlers.get(interaction.data.custom_id);
 			if (!handler) return this.fallbackHandler?.(interaction, ctx);
 
-			const captured: APIInteractionResponse[] = [];
-			const wrapped = createModalSubmitInteraction(interaction, this.buildHelpers(captured));
-			const result = await handler(wrapped, ctx);
-			return result ?? captured[0];
+			return this.runCapturedHandler(
+				interaction,
+				executionContext,
+				(helpers) => handler(createModalSubmitInteraction(interaction, helpers), ctx),
+			);
 		}
 
 		if (interaction.type === InteractionType.ApplicationCommandAutocomplete) {
@@ -358,7 +369,63 @@ export class InteractionRouter {
 		return typeof rest === "function" ? rest() : rest;
 	}
 
-	private buildHelpers(captured: APIInteractionResponse[]) {
+	private async runCapturedHandler(
+		interaction: APIInteraction,
+		executionContext: RouterExecutionContext | undefined,
+		invoke: (
+			helpers: ReturnType<InteractionRouter["buildHelpers"]>,
+		) => Promise<APIInteractionResponse | void> | APIInteractionResponse | void,
+	): Promise<APIInteractionResponse | void> {
+		const captured: APIInteractionResponse[] = [];
+		const lifecycle: InitialResponseLifecycle = { initialResponseCommitted: false, followUpSent: false };
+		const helpers = this.buildHelpers(captured, lifecycle);
+		const result = invoke(helpers);
+		const outcome = await Promise.race([
+			Promise.resolve(result).then((value) => ({ settled: true as const, value })),
+			Promise.resolve().then(() => ({ settled: false as const })),
+		]);
+
+		if (outcome.settled) {
+			return outcome.value ?? captured[0];
+		}
+
+		if (!captured[0] || !this.isDeferredInitialResponse(captured[0])) {
+			return (await result) ?? captured[0];
+		}
+
+		lifecycle.initialResponseCommitted = true;
+		const initialResponse = captured[0];
+		const background = Promise.resolve(result)
+			.then(async (finalResult) => {
+				if (!finalResult || lifecycle.followUpSent || this.isDeferredInitialResponse(finalResult)) return;
+				const rest = this.resolveRest();
+				if (!rest) return;
+				const data = "data" in finalResult ? finalResult.data ?? {} : {};
+				await rest.editOriginal(interaction.token, data);
+			})
+			.catch((error) => {
+				console.error("[mini-interactions] background interaction handler failed", error);
+			});
+		try {
+			executionContext?.waitUntil?.(background);
+		} catch {
+			// The promise is already running; waitUntil is only a runtime lifetime hint.
+		}
+		void background;
+		return initialResponse;
+	}
+
+	private isDeferredInitialResponse(response: APIInteractionResponse): boolean {
+		return (
+			response.type === InteractionResponseType.DeferredChannelMessageWithSource ||
+			response.type === InteractionResponseType.DeferredMessageUpdate
+		);
+	}
+
+	private buildHelpers(
+		captured: APIInteractionResponse[],
+		lifecycle: InitialResponseLifecycle,
+	) {
 		return {
 			canRespond: (_interactionId: string) => true,
 			trackResponse: () => {},
@@ -371,6 +438,12 @@ export class InteractionRouter {
 						response: APIInteractionResponse,
 						messageId?: string,
 					) => {
+						if (!lifecycle.initialResponseCommitted) {
+							captured[0] = response;
+							return;
+						}
+						// Let the returned initial response flush before webhook edits can start.
+						await new Promise((resolve) => setTimeout(resolve, 0));
 						const rest = this.resolveRest()!;
 						const data = "data" in response ? response.data ?? {} : {};
 						if (messageId === "@original") {
@@ -378,6 +451,7 @@ export class InteractionRouter {
 						} else {
 							await rest.createFollowup(token, data);
 						}
+						lifecycle.followUpSent = true;
 					}
 				: undefined,
 		};

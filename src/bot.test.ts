@@ -114,25 +114,61 @@ test("builder-defined commands can be synced to Discord", async () => {
 	]);
 });
 
-test("request-time environment credentials enable deferred follow-ups", async () => {
+test("immediate deferred edits collapse into one initial response", async () => {
 	const calls: string[] = [];
 	const fetchImplementation: typeof fetch = async (url) => {
 		calls.push(String(url));
 		return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
 	};
 	const bot = createBot({ publicKey, fetchImplementation });
-	bot.command("slow", async (interaction) => {
+	bot.command("fast", async (interaction) => {
 		interaction.deferReply();
-		await interaction.editReply({ content: "done later" });
+		await interaction.editReply({ content: "done now" });
 	});
 
-	const response = await bot.fetch(await signedRequest(commandBody("slow")), {
+	const response = await bot.fetch(await signedRequest(commandBody("fast")), {
 		DISCORD_APPLICATION_ID: "app",
 		DISCORD_BOT_TOKEN: "token",
 	});
 
 	assert.equal(response.status, 200);
+	assert.deepEqual(await response.json(), { type: 4, data: { content: "done now" } });
+	assert.deepEqual(calls, []);
+});
+
+test("slow deferred handlers return the defer first and edit after completion", async () => {
+	const calls: string[] = [];
+	const fetchImplementation: typeof fetch = async (url) => {
+		calls.push(String(url));
+		return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+	};
+	let release!: () => void;
+	const gate = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	let background: Promise<unknown> | undefined;
+	const bot = createBot({ publicKey, fetchImplementation });
+	bot.command("slow", async (interaction) => {
+		interaction.deferReply();
+		await gate;
+		return interaction.editReply({ content: "done later" });
+	});
+
+	const response = await bot.fetch(
+		await signedRequest(commandBody("slow")),
+		{
+			DISCORD_APPLICATION_ID: "app",
+			DISCORD_BOT_TOKEN: "token",
+		},
+		{ waitUntil: (promise) => { background = promise; } },
+	);
+
+	assert.equal(response.status, 200);
 	assert.deepEqual(await response.json(), { type: 5 });
+	assert.deepEqual(calls, []);
+
+	release();
+	await background;
 	assert.deepEqual(calls, [
 		"https://discord.com/api/v10/webhooks/app/token/messages/@original",
 	]);
