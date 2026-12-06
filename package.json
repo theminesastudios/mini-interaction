@@ -45,12 +45,19 @@
   "dependencies": {
     "@vercel/functions": "^1.6.0",
     "discord-api-types": "^0.38.32",
-    "discord-interactions": "^4.4.0",
-    "mongodb": "^7.0.0"
+    "discord-interactions": "^4.4.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
+  },
+  "peerDependencies": {
+    "mongodb": "^7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "mongodb": {
+      "optional": true
+    }
   }
 }

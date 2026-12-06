@@ -34,14 +34,10 @@ export type ResolvedUserOption = {
 	member?: APIInteractionDataResolvedGuildMember;
 };
 
-export const ResolvedUserOption = {};
-
 /** Resolved mentionable option (either a user or role). */
 export type ResolvedMentionableOption =
 	| { type: "user"; value: ResolvedUserOption }
 	| { type: "role"; value: APIRole };
-
-export const ResolvedMentionableOption = {};
 
 /**
  * Base helper methods available on all component interactions.
@@ -54,13 +50,8 @@ export type BaseComponentInteractionHelpers = {
 	trackResponse?: (interactionId: string, token: string, state: 'responded' | 'deferred') => void;
 };
 
-/**
- * Button interaction with helper methods.
- * Buttons don't have values or resolved data.
- */
-export interface ButtonInteraction
-	extends Omit<APIMessageComponentInteraction, "data"> {
-	data: APIMessageButtonInteractionData;
+type ComponentInteractionBase<Data> = Omit<APIMessageComponentInteraction, "data"> & {
+	data: Data;
 	getResponse: () => APIInteractionResponse | null;
 	reply: (
 		data: InteractionMessageData,
@@ -79,219 +70,48 @@ export interface ButtonInteraction
 	) => APIModalInteractionResponse;
 	canRespond?: (interactionId: string) => boolean;
 	trackResponse?: (interactionId: string, token: string, state: 'responded' | 'deferred') => void;
-}
+};
 
-export const ButtonInteraction = {};
-
-/**
- * String select menu interaction with helper methods.
- */
-export interface StringSelectInteraction
-	extends Omit<APIMessageComponentInteraction, "data"> {
-	data: APIMessageStringSelectInteractionData;
+type StringValuedComponentInteraction<Data> = ComponentInteractionBase<Data> & {
 	values: string[];
 	getStringValues: () => string[];
-	getResponse: () => APIInteractionResponse | null;
-	reply: (
-		data: InteractionMessageData,
-	) => Promise<APIInteractionResponseChannelMessageWithSource>;
-	deferReply: (
-		options?: DeferReplyOptions,
-	) => APIInteractionResponseDeferredChannelMessageWithSource;
-	update: (
-		data?: InteractionMessageData,
-	) => Promise<APIInteractionResponseUpdateMessage>;
-	deferUpdate: () => APIInteractionResponseDeferredMessageUpdate;
-	showModal: (
-		data:
-			| APIModalInteractionResponseCallbackData
-			| { toJSON(): APIModalInteractionResponseCallbackData },
-	) => APIModalInteractionResponse;
-	canRespond?: (interactionId: string) => boolean;
-	trackResponse?: (interactionId: string, token: string, state: 'responded' | 'deferred') => void;
-}
+};
 
-export const StringSelectInteraction = {};
+/** Button interaction with helper methods. Buttons don't have values or resolved data. */
+export type ButtonInteraction = ComponentInteractionBase<APIMessageButtonInteractionData>;
 
-/**
- * Role select menu interaction with helper methods.
- */
-export interface RoleSelectInteraction
-	extends Omit<APIMessageComponentInteraction, "data"> {
-	data: APIMessageRoleSelectInteractionData;
+/** String select menu interaction with helper methods. */
+export type StringSelectInteraction = StringValuedComponentInteraction<APIMessageStringSelectInteractionData>;
+
+/** Role select menu interaction with helper methods. */
+export type RoleSelectInteraction = ComponentInteractionBase<APIMessageRoleSelectInteractionData> & {
 	values: string[];
 	getRoles: () => APIRole[];
-	getResponse: () => APIInteractionResponse | null;
-	reply: (
-		data: InteractionMessageData,
-	) => Promise<APIInteractionResponseChannelMessageWithSource>;
-	deferReply: (
-		options?: DeferReplyOptions,
-	) => APIInteractionResponseDeferredChannelMessageWithSource;
-	update: (
-		data?: InteractionMessageData,
-	) => Promise<APIInteractionResponseUpdateMessage>;
-	deferUpdate: () => APIInteractionResponseDeferredMessageUpdate;
-	showModal: (
-		data:
-			| APIModalInteractionResponseCallbackData
-			| { toJSON(): APIModalInteractionResponseCallbackData },
-	) => APIModalInteractionResponse;
-	canRespond?: (interactionId: string) => boolean;
-	trackResponse?: (interactionId: string, token: string, state: 'responded' | 'deferred') => void;
-}
+};
 
-export const RoleSelectInteraction = {};
-
-/**
- * User select menu interaction with helper methods.
- */
-export interface UserSelectInteraction
-	extends Omit<APIMessageComponentInteraction, "data"> {
-	data: APIMessageUserSelectInteractionData;
+/** User select menu interaction with helper methods. */
+export type UserSelectInteraction = ComponentInteractionBase<APIMessageUserSelectInteractionData> & {
 	values: string[];
 	getUsers: () => ResolvedUserOption[];
-	getResponse: () => APIInteractionResponse | null;
-	reply: (
-		data: InteractionMessageData,
-	) => Promise<APIInteractionResponseChannelMessageWithSource>;
-	deferReply: (
-		options?: DeferReplyOptions,
-	) => APIInteractionResponseDeferredChannelMessageWithSource;
-	update: (
-		data?: InteractionMessageData,
-	) => Promise<APIInteractionResponseUpdateMessage>;
-	deferUpdate: () => APIInteractionResponseDeferredMessageUpdate;
-	showModal: (
-		data:
-			| APIModalInteractionResponseCallbackData
-			| { toJSON(): APIModalInteractionResponseCallbackData },
-	) => APIModalInteractionResponse;
-	canRespond?: (interactionId: string) => boolean;
-	trackResponse?: (interactionId: string, token: string, state: 'responded' | 'deferred') => void;
-}
+};
 
-export const UserSelectInteraction = {};
-
-/**
- * Channel select menu interaction with helper methods.
- */
-export interface ChannelSelectInteraction
-	extends Omit<APIMessageComponentInteraction, "data"> {
-	data: APIMessageChannelSelectInteractionData;
+/** Channel select menu interaction with helper methods. */
+export type ChannelSelectInteraction = ComponentInteractionBase<APIMessageChannelSelectInteractionData> & {
 	values: string[];
 	getChannels: () => APIInteractionDataResolvedChannel[];
-	getResponse: () => APIInteractionResponse | null;
-	reply: (
-		data: InteractionMessageData,
-	) => Promise<APIInteractionResponseChannelMessageWithSource>;
-	deferReply: (
-		options?: DeferReplyOptions,
-	) => APIInteractionResponseDeferredChannelMessageWithSource;
-	update: (
-		data?: InteractionMessageData,
-	) => Promise<APIInteractionResponseUpdateMessage>;
-	deferUpdate: () => APIInteractionResponseDeferredMessageUpdate;
-	showModal: (
-		data:
-			| APIModalInteractionResponseCallbackData
-			| { toJSON(): APIModalInteractionResponseCallbackData },
-	) => APIModalInteractionResponse;
-	canRespond?: (interactionId: string) => boolean;
-	trackResponse?: (interactionId: string, token: string, state: 'responded' | 'deferred') => void;
-}
+};
 
-export const ChannelSelectInteraction = {};
-
-/**
- * Mentionable select menu interaction with helper methods.
- */
-export interface MentionableSelectInteraction
-	extends Omit<APIMessageComponentInteraction, "data"> {
-	data: APIMessageMentionableSelectInteractionData;
+/** Mentionable select menu interaction with helper methods. */
+export type MentionableSelectInteraction = ComponentInteractionBase<APIMessageMentionableSelectInteractionData> & {
 	values: string[];
 	getMentionables: () => ResolvedMentionableOption[];
-	getResponse: () => APIInteractionResponse | null;
-	reply: (
-		data: InteractionMessageData,
-	) => Promise<APIInteractionResponseChannelMessageWithSource>;
-	deferReply: (
-		options?: DeferReplyOptions,
-	) => APIInteractionResponseDeferredChannelMessageWithSource;
-	update: (
-		data?: InteractionMessageData,
-	) => Promise<APIInteractionResponseUpdateMessage>;
-	deferUpdate: () => APIInteractionResponseDeferredMessageUpdate;
-	showModal: (
-		data:
-			| APIModalInteractionResponseCallbackData
-			| { toJSON(): APIModalInteractionResponseCallbackData },
-	) => APIModalInteractionResponse;
-	canRespond?: (interactionId: string) => boolean;
-	trackResponse?: (interactionId: string, token: string, state: 'responded' | 'deferred') => void;
-}
+};
 
-export const MentionableSelectInteraction = {};
+/** Radio interaction with helper methods. */
+export type RadioInteraction = StringValuedComponentInteraction<APIMessageStringSelectInteractionData>;
 
-/**
- * Radio interaction with helper methods.
- */
-export interface RadioInteraction
-	extends Omit<APIMessageComponentInteraction, "data"> {
-	data: APIMessageStringSelectInteractionData;
-	values: string[];
-	getStringValues: () => string[];
-	getResponse: () => APIInteractionResponse | null;
-	reply: (
-		data: InteractionMessageData,
-	) => Promise<APIInteractionResponseChannelMessageWithSource>;
-	deferReply: (
-		options?: DeferReplyOptions,
-	) => APIInteractionResponseDeferredChannelMessageWithSource;
-	update: (
-		data?: InteractionMessageData,
-	) => Promise<APIInteractionResponseUpdateMessage>;
-	deferUpdate: () => APIInteractionResponseDeferredMessageUpdate;
-	showModal: (
-		data:
-			| APIModalInteractionResponseCallbackData
-			| { toJSON(): APIModalInteractionResponseCallbackData },
-	) => APIModalInteractionResponse;
-	canRespond?: (interactionId: string) => boolean;
-	trackResponse?: (interactionId: string, token: string, state: 'responded' | 'deferred') => void;
-}
-
-export const RadioInteraction = {};
-
-/**
- * Checkbox interaction with helper methods.
- */
-export interface CheckboxInteraction
-	extends Omit<APIMessageComponentInteraction, "data"> {
-	data: APIMessageStringSelectInteractionData;
-	values: string[];
-	getStringValues: () => string[];
-	getResponse: () => APIInteractionResponse | null;
-	reply: (
-		data: InteractionMessageData,
-	) => Promise<APIInteractionResponseChannelMessageWithSource>;
-	deferReply: (
-		options?: DeferReplyOptions,
-	) => APIInteractionResponseDeferredChannelMessageWithSource;
-	update: (
-		data?: InteractionMessageData,
-	) => Promise<APIInteractionResponseUpdateMessage>;
-	deferUpdate: () => APIInteractionResponseDeferredMessageUpdate;
-	showModal: (
-		data:
-			| APIModalInteractionResponseCallbackData
-			| { toJSON(): APIModalInteractionResponseCallbackData },
-	) => APIModalInteractionResponse;
-	canRespond?: (interactionId: string) => boolean;
-	trackResponse?: (interactionId: string, token: string, state: 'responded' | 'deferred') => void;
-}
-
-export const CheckboxInteraction = {};
+/** Checkbox interaction with helper methods. */
+export type CheckboxInteraction = StringValuedComponentInteraction<APIMessageStringSelectInteractionData>;
 
 /**
  * Represents a component interaction augmented with helper response methods.
@@ -372,8 +192,6 @@ export type MessageComponentInteraction = APIMessageComponentInteraction & {
 	 */
 	getAttachment: () => APIAttachment | undefined;
 };
-
-export const MessageComponentInteraction = {};
 
 /**
  * Wraps a raw component interaction with helper methods mirroring Discord's expected responses.

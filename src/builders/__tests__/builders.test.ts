@@ -5,6 +5,8 @@ import { TextInputBuilder } from '../TextInputBuilder.js';
 import { FileUploadBuilder } from '../FileUploadBuilder.js';
 import { ModalBuilder } from '../ModalBuilder.js';
 import { ModalRoleSelectMenuBuilder } from '../ModalRoleSelectMenuBuilder.js';
+import { ModalStringSelectMenuBuilder } from '../ModalStringSelectMenuBuilder.js';
+import { ModalUserSelectMenuBuilder } from '../ModalUserSelectMenuBuilder.js';
 import { RadioBuilder } from '../RadioBuilder.js';
 import { ComponentType, TextInputStyle } from 'discord-api-types/v10';
 
@@ -34,4 +36,19 @@ test('ModalRoleSelectMenuBuilder serializes', () => {
 
 test('RadioBuilder single default rule', () => {
   assert.throws(() => new RadioBuilder().setCustomId('r').addOptions({ label: 'A', value: 'a', default: true }, { label: 'B', value: 'b', default: true }).toJSON(), /only one default/);
+});
+
+test('modal select builders enforce Discord select constraints', () => {
+  assert.throws(
+    () => new ModalUserSelectMenuBuilder().setCustomId('users').setMinValues(3).setMaxValues(1).toJSON(),
+    /min_values/,
+  );
+  assert.throws(
+    () => new ModalStringSelectMenuBuilder().setCustomId('choose').toJSON(),
+    /at least one option/,
+  );
+  assert.throws(
+    () => new ModalStringSelectMenuBuilder().setCustomId('x'.repeat(101)).addOption({ label: 'A', value: 'a' }).toJSON(),
+    /custom_id/,
+  );
 });

@@ -1,6 +1,6 @@
 import { ComponentType, SelectMenuDefaultValueType, type APIRoleSelectComponent, type APISelectMenuDefaultValue } from 'discord-api-types/v10';
 import type { JSONEncodable } from './shared.js';
-import { assertDefined, assertRange, assertStringLength, ValidationError } from '../types/validation.js';
+import { assertSelectMenuConstraints } from '../types/validation.js';
 
 export type ModalRoleSelectMenuBuilderData = { customId?: string; placeholder?: string; minValues?: number; maxValues?: number; disabled?: boolean; required?: boolean; defaultValues?: APISelectMenuDefaultValue<SelectMenuDefaultValueType.Role>[] };
 
@@ -22,12 +22,7 @@ export class ModalRoleSelectMenuBuilder implements JSONEncodable<APIRoleSelectCo
     return this;
   }
   toJSON(): APIRoleSelectComponent {
-    const customId = assertDefined('ModalRoleSelectMenuBuilder', 'custom_id', this.data.customId);
-    assertStringLength('ModalRoleSelectMenuBuilder', 'custom_id', customId, 1, 100);
-    if (this.data.placeholder) assertStringLength('ModalRoleSelectMenuBuilder', 'placeholder', this.data.placeholder, 1, 150);
-    if (this.data.minValues !== undefined) assertRange('ModalRoleSelectMenuBuilder', 'min_values', this.data.minValues, 0, 25);
-    if (this.data.maxValues !== undefined) assertRange('ModalRoleSelectMenuBuilder', 'max_values', this.data.maxValues, 1, 25);
-    if (this.data.minValues !== undefined && this.data.maxValues !== undefined && this.data.minValues > this.data.maxValues) throw new ValidationError('ModalRoleSelectMenuBuilder', 'min_values', 'cannot exceed max_values');
+    const customId = assertSelectMenuConstraints('ModalRoleSelectMenuBuilder', this.data);
     return { type: ComponentType.RoleSelect, custom_id: customId, placeholder: this.data.placeholder, min_values: this.data.minValues, max_values: this.data.maxValues, required: this.data.required, default_values: this.data.defaultValues };
   }
 }

@@ -127,6 +127,18 @@ export function normaliseInteractionMessageData(
 		}
 	}
 
+	const flags = Number(responseData.flags ?? 0);
+	if ((flags & InteractionFlags.IsComponentsV2) === InteractionFlags.IsComponentsV2) {
+		const forbiddenFields: string[] = [];
+		if (responseData.content !== undefined && responseData.content !== null) forbiddenFields.push("content");
+		if (responseData.embeds !== undefined && responseData.embeds !== null) forbiddenFields.push("embeds");
+		if (forbiddenFields.length > 0) {
+			throw new Error(
+				`[MiniInteraction] ${forbiddenFields.join(", ")} cannot be used together with the IsComponentsV2 flag. Use TextDisplay components instead.`,
+			);
+		}
+	}
+
 	return responseData;
 }
 

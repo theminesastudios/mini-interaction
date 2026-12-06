@@ -101,8 +101,13 @@ type CommandEntry = {
 		| EntryPointHandler;
 };
 
-type ComponentEntry = {
-	matcher: string | RegExp;
+type GlobComponentEntry = {
+	prefix: string;
+	handler: ComponentHandler;
+};
+
+type RegexComponentEntry = {
+	matcher: RegExp;
 	handler: ComponentHandler;
 };
 
@@ -118,7 +123,9 @@ export type InteractionRouterOptions = {
  */
 export class InteractionRouter {
 	private readonly commandHandlers = new Map<string, CommandEntry>();
-	private readonly componentEntries: ComponentEntry[] = [];
+	private readonly exactComponentHandlers = new Map<string, ComponentHandler>();
+	private readonly globComponentEntries: GlobComponentEntry[] = [];
+	private readonly regexComponentEntries: RegexComponentEntry[] = [];
 	private readonly modalHandlers = new Map<string, ModalHandler>();
 	private readonly autocompleteHandlers = new Map<string, AutocompleteHandler>();
 	private readonly middleware: RouterMiddleware[] = [];
@@ -129,25 +136,25 @@ export class InteractionRouter {
 	constructor(private readonly options: InteractionRouterOptions = {}) {}
 
 	onCommand(name: string, handler: ChatInputHandler): this {
-		this.commandHandlers.set(name, { type: ApplicationCommandType.ChatInput, handler });
+		this.commandHandlers.set(this.commandKey(ApplicationCommandType.ChatInput, name), { type: ApplicationCommandType.ChatInput, handler });
 		return this;
 	}
 
 	/** Registers a User context menu command handler. */
 	onUserCommand(name: string, handler: UserMenuHandler): this {
-		this.commandHandlers.set(name, { type: ApplicationCommandType.User, handler });
+		this.commandHandlers.set(this.commandKey(ApplicationCommandType.User, name), { type: ApplicationCommandType.User, handler });
 		return this;
 	}
 
 	/** Registers a Message context menu command handler. */
 	onMessageCommand(name: string, handler: MessageMenuHandler): this {
-		this.commandHandlers.set(name, { type: ApplicationCommandType.Message, handler });
+		this.commandHandlers.set(this.commandKey(ApplicationCommandType.Message, name), { type: ApplicationCommandType.Message, handler });
 		return this;
 	}
 
 	/** Registers a Primary Entry Point command handler. */
 	onEntryPointCommand(name: string, handler: EntryPointHandler): this {
-		this.commandHandlers.set(name, { type: ApplicationCommandType.PrimaryEntryPoint, handler });
+		this.commandHandlers.set(this.commandKey(ApplicationCommandType.PrimaryEntryPoint, name), { type: ApplicationCommandType.PrimaryEntryPoint, handler });
 		return this;
 	}
 
@@ -157,7 +164,23 @@ export class InteractionRouter {
 	 * are tested in registration order.
 	 */
 	onComponent(customIdOrPattern: string | RegExp, handler: ComponentHandler): this {
-		this.componentEntries.push({ matcher: customIdOrPattern, handler });
+		if (typeof customIdOrPattern === "string") {
+			if (customIdOrPattern.endsWith("*")) {
+				const entry = { prefix: customIdOrPattern.slice(0, -1), handler };
+				const insertAt = this.globComponentEntries.findIndex(
+					(candidate) => candidate.prefix.length < entry.prefix.length,
+				);
+				if (insertAt === -1) {
+					this.globComponentEntries.push(entry);
+				} else {
+					this.globComponentEntries.splice(insertAt, 0, entry);
+				}
+			} else {
+				this.exactComponentHandlers.set(customIdOrPattern, handler);
+			}
+		} else {
+			this.regexComponentEntries.push({ matcher: new RegExp(customIdOrPattern.source, customIdOrPattern.flags), handler });
+		}
 		return this;
 	}
 
@@ -195,6 +218,10 @@ export class InteractionRouter {
 		ctx: InteractionContext,
 	): Promise<APIInteractionResponse | void> {
 		try {
+			if (this.middleware.length === 0) {
+				return await this.handle(interaction, ctx);
+			}
+
 			let index = -1;
 			const run = async (): Promise<APIInteractionResponse | void> => {
 				index += 1;
@@ -217,7 +244,9 @@ export class InteractionRouter {
 	): Promise<APIInteractionResponse | void> {			if (interaction.type === InteractionType.ApplicationCommand) {
 				const entry =
 					interaction.data.name !== undefined
-						? this.commandHandlers.get(interaction.data.name)
+						? this.commandHandlers.get(
+								this.commandKey(interaction.data.type, interaction.data.name),
+							)
 						: undefined;
 
 				if (!entry || entry.type !== interaction.data.type) {
@@ -297,32 +326,29 @@ export class InteractionRouter {
 	 * (longest prefix wins), then regex patterns in registration order.
 	 */
 	private matchComponent(customId: string): ComponentHandler | undefined {
-		for (const entry of this.componentEntries) {
-			if (typeof entry.matcher === "string" && entry.matcher === customId) {
+		const exact = this.exactComponentHandlers.get(customId);
+		if (exact) return exact;
+
+		for (const entry of this.globComponentEntries) {
+			if (customId.startsWith(entry.prefix)) {
 				return entry.handler;
 			}
 		}
 
-		let bestGlob: { matcher: string; handler: ComponentHandler } | undefined;
-		for (const entry of this.componentEntries) {
-			if (typeof entry.matcher === "string" && entry.matcher.endsWith("*")) {
-				const prefix = entry.matcher.slice(0, -1);
-				if (customId.startsWith(prefix)) {
-					if (!bestGlob || prefix.length > bestGlob.matcher.length - 1) {
-						bestGlob = { matcher: entry.matcher, handler: entry.handler };
-					}
-				}
-			}
-		}
-		if (bestGlob) return bestGlob.handler;
-
-		for (const entry of this.componentEntries) {
-			if (entry.matcher instanceof RegExp && entry.matcher.test(customId)) {
+		for (const entry of this.regexComponentEntries) {
+			entry.matcher.lastIndex = 0;
+			const matches = entry.matcher.test(customId);
+			entry.matcher.lastIndex = 0;
+			if (matches) {
 				return entry.handler;
 			}
 		}
 
 		return undefined;
+	}
+
+	private commandKey(type: ApplicationCommandType, name: string): string {
+		return `${type}:${name}`;
 	}
 
 	private buildHelpers(captured: APIInteractionResponse[]) {

@@ -5,6 +5,7 @@ import {
 } from "discord-api-types/v10";
 
 import type { JSONEncodable } from "./shared.js";
+import { assertSelectMenuConstraints, ValidationError } from "../types/validation.js";
 import type { StringSelectMenuOptionBuilder } from "./StringSelectMenuOptionBuilder.js";
 
 /** Shape describing initial modal string select menu data accepted by the builder. */
@@ -150,16 +151,22 @@ export class ModalStringSelectMenuBuilder
 	 * Serialises the builder into an API compatible string select menu payload.
 	 */
 	toJSON(): APIStringSelectComponent {
-		const { customId } = this.data;
-		if (!customId) {
-			throw new Error(
-				"[ModalStringSelectMenuBuilder] custom id is required.",
+		const customId = assertSelectMenuConstraints(
+			"ModalStringSelectMenuBuilder",
+			this.data,
+		);
+		if (this.data.options.length === 0) {
+			throw new ValidationError(
+				"ModalStringSelectMenuBuilder",
+				"options",
+				"at least one option is required",
 			);
 		}
-
-		if (this.data.placeholder && this.data.placeholder.length > 150) {
-			throw new Error(
-				"[ModalStringSelectMenuBuilder] placeholder must be 150 characters or less.",
+		if (this.data.options.length > 25) {
+			throw new ValidationError(
+				"ModalStringSelectMenuBuilder",
+				"options",
+				"no more than 25 options can be provided",
 			);
 		}
 

@@ -23,15 +23,15 @@ export {
 	CommandInteractionOptionResolver,
 	createCommandInteraction,
 } from "./utils/CommandInteractionOptions.js";
-export {
+export type {
 	CommandInteraction,
 	MentionableOption,
-        ResolvedUserOption,
+	ResolvedUserOption,
 } from "./utils/CommandInteractionOptions.js";
-export {
-        UserContextMenuInteraction,
-        MessageContextMenuInteraction,
-        AppCommandInteraction,
+export type {
+	UserContextMenuInteraction,
+	MessageContextMenuInteraction,
+	AppCommandInteraction,
 } from "./utils/ContextMenuInteraction.js";
 export type {
         InteractionCommand,
@@ -44,7 +44,7 @@ export type {
         InteractionComponent,
         InteractionModal,
 } from "./types/Commands.js";
-export {
+export type {
 	MessageComponentInteraction,
 	ButtonInteraction,
 	StringSelectInteraction,
@@ -52,12 +52,12 @@ export {
 	UserSelectInteraction,
 	ChannelSelectInteraction,
 	MentionableSelectInteraction,
-        RadioInteraction,
-        CheckboxInteraction,
+	RadioInteraction,
+	CheckboxInteraction,
 	ResolvedUserOption as ComponentResolvedUserOption,
 	ResolvedMentionableOption as ComponentResolvedMentionableOption,
 } from "./utils/MessageComponentInteraction.js";
-export { ModalSubmitInteraction } from "./utils/ModalSubmitInteraction.js";
+export type { ModalSubmitInteraction } from "./utils/ModalSubmitInteraction.js";
 export { RoleConnectionMetadataTypes } from "./types/RoleConnectionMetadataTypes.js";
 export { ChannelType } from "./types/ChannelType.js";
 export {

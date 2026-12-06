@@ -48,13 +48,9 @@ export type ResolvedUserOption = {
 	member?: APIInteractionDataResolvedGuildMember;
 };
 
-export const ResolvedUserOption = {};
-
 export type MentionableOption =
 	| { type: "user"; value: ResolvedUserOption }
 	| { type: "role"; value: APIRole };
-
-export const MentionableOption = {};
 
 type FocusedOptionsResult = {
 	subcommandGroup: string | null;
@@ -437,8 +433,6 @@ export interface CommandInteraction
 	onAck?(response: APIInteractionResponse): void;
 	sendFollowUp?(token: string, response: APIInteractionResponse, messageId?: string): Promise<void>;
 }
-
-export const CommandInteraction = {};
 
 export function createCommandInteraction(
 	interaction: APIChatInputApplicationCommandInteraction,

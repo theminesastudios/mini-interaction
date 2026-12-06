@@ -33,7 +33,7 @@ import {
 } from "../utils/ContextMenuInteraction.js";
 import { createMessageComponentInteraction } from "../utils/MessageComponentInteraction.js";
 import { createModalSubmitInteraction } from "../utils/ModalSubmitInteraction.js";
-import { DiscordRestClient } from "../core/http/DiscordRestClient.js";
+import { DiscordRestClient, type DiscordRestClientOptions } from "../core/http/DiscordRestClient.js";
 import { verifyAndParseInteraction } from "../core/interactions/InteractionVerifier.js";
 import {
 	generateOAuthUrl,
@@ -69,12 +69,18 @@ export type MiniInteractionOptions = {
 	applicationId?: string;
 	token?: string;
 	guildId?: string;
+	apiBaseUrl?: DiscordRestClientOptions["apiBaseUrl"];
+	maxRetries?: DiscordRestClientOptions["maxRetries"];
+	fetchImplementation?: DiscordRestClientOptions["fetchImplementation"];
 };
 
 type LoadedModules = {
 	commands: InteractionCommand[];
 	components: InteractionComponent[];
 	modals: InteractionModal[];
+	commandLookup: Map<string, InteractionCommand>;
+	componentLookup: Map<string, InteractionComponent>;
+	modalLookup: Map<string, InteractionModal>;
 };
 
 type ResponseState = "pending" | "deferred" | "responded";
@@ -120,30 +126,74 @@ type NodeResponse = {
 export class MiniInteraction {
 	private readonly options: MiniInteractionOptions;
 	private readonly projectRoot: string;
-	private readonly rest: DiscordRestClient;
+	private rest?: DiscordRestClient;
 	private readonly responseStates = new Map<string, ResponseState>();
 	private loadedModulesPromise?: Promise<LoadedModules>;
 
 	constructor(options: MiniInteractionOptions = {}) {
 		this.options = options;
-		this.projectRoot = path.resolve(options.cwd ?? process.cwd());
+		this.projectRoot = path.resolve(options.cwd ?? (typeof process !== "undefined" ? process.cwd() : "/"));
 
-		const applicationId =
-			options.applicationId ??
-			process.env.DISCORD_APPLICATION_ID ??
-			process.env.DISCORD_APP_ID;
-		const token =
-			options.token ??
-			process.env.DISCORD_BOT_TOKEN ??
-			process.env.DISCORD_TOKEN;
+		const applicationId = this.resolveApplicationId();
+		const token = this.resolveToken();
 
-		if (!applicationId || !token) {
+		if (applicationId && token) {
+			this.rest = this.createRestClient(applicationId, token);
+		}
+	}
+
+	private createRestClient(applicationId: string, token: string): DiscordRestClient {
+		return new DiscordRestClient({
+			applicationId,
+			token,
+			apiBaseUrl: this.options.apiBaseUrl,
+			maxRetries: this.options.maxRetries,
+			fetchImplementation: this.options.fetchImplementation,
+		});
+	}
+
+	private resolveApplicationId(env?: CloudflareEnv): string | undefined {
+		const processEnv = typeof process !== "undefined" ? process.env : undefined;
+		return (
+			this.options.applicationId ??
+			env?.DISCORD_APPLICATION_ID ??
+			env?.DISCORD_APP_ID ??
+			processEnv?.DISCORD_APPLICATION_ID ??
+			processEnv?.DISCORD_APP_ID
+		);
+	}
+
+	private resolveToken(env?: CloudflareEnv): string | undefined {
+		const processEnv = typeof process !== "undefined" ? process.env : undefined;
+		return (
+			this.options.token ??
+			env?.DISCORD_BOT_TOKEN ??
+			env?.DISCORD_TOKEN ??
+			processEnv?.DISCORD_BOT_TOKEN ??
+			processEnv?.DISCORD_TOKEN
+		);
+	}
+
+	private primeRestClient(env?: CloudflareEnv): void {
+		if (this.rest) return;
+
+		const applicationId = this.resolveApplicationId(env);
+		const token = this.resolveToken(env);
+		if (applicationId && token) {
+			this.rest = this.createRestClient(applicationId, token);
+		}
+	}
+
+	private getRestClient(env?: CloudflareEnv): DiscordRestClient {
+		this.primeRestClient(env);
+
+		if (!this.rest) {
 			throw new Error(
 				"[MiniInteraction] Missing Discord REST credentials. Set applicationId/token or DISCORD_APPLICATION_ID + DISCORD_BOT_TOKEN.",
 			);
 		}
 
-		this.rest = new DiscordRestClient({ applicationId, token });
+		return this.rest;
 	}
 
 	createNodeHandler() {
@@ -261,7 +311,14 @@ export class MiniInteraction {
 				type: field.type as unknown as ApplicationRoleConnectionMetadataType,
 			}));
 
-		return this.rest.putApplicationRoleConnectionMetadata(payload);
+		const applicationId = this.resolveApplicationId();
+		if (!applicationId) {
+			throw new Error(
+				"[MiniInteraction] Missing Discord application ID. Set options.applicationId or DISCORD_APPLICATION_ID.",
+			);
+		}
+
+		return this.createRestClient(applicationId, botToken).putApplicationRoleConnectionMetadata(payload);
 	}
 
 	async registerCommands(tokenOverride?: string): Promise<unknown> {
@@ -290,7 +347,7 @@ export class MiniInteraction {
 			);
 		}
 
-		const rest = new DiscordRestClient({ applicationId, token });
+		const rest = this.createRestClient(applicationId, token);
 		const guildId = this.options.guildId ?? process.env.DISCORD_GUILD_ID;
 		const route = guildId
 			? `/applications/${applicationId}/guilds/${guildId}/commands`
@@ -371,7 +428,7 @@ export class MiniInteraction {
 					return;
 				}
 
-				if (state && cookieState && state !== cookieState) {
+				if (!state || !cookieState || state !== cookieState) {
 					await this.renderOAuthTemplate(res, options.templates.invalidState);
 					return;
 				}
@@ -402,8 +459,8 @@ export class MiniInteraction {
 		const modules = await this.loadModules();
 
 		if (interaction.type === InteractionType.ApplicationCommand) {
-			const command = modules.commands.find(
-				(candidate) => this.getCommandName(candidate) === interaction.data.name,
+			const command = modules.commandLookup.get(
+				this.commandLookupKey(interaction.data.type, interaction.data.name),
 			);
 			if (!command) return undefined;
 			return this.executeCommandHandler(
@@ -414,9 +471,7 @@ export class MiniInteraction {
 		}
 
 		if (interaction.type === InteractionType.MessageComponent) {
-			const component = modules.components.find(
-				(candidate) => candidate.customId === interaction.data.custom_id,
-			);
+			const component = modules.componentLookup.get(interaction.data.custom_id);
 			if (!component) return undefined;
 			return this.executeComponentHandler(
 				component.handler,
@@ -426,9 +481,7 @@ export class MiniInteraction {
 		}
 
 		if (interaction.type === InteractionType.ModalSubmit) {
-			const modal = modules.modals.find(
-				(candidate) => candidate.customId === interaction.data.custom_id,
-			);
+			const modal = modules.modalLookup.get(interaction.data.custom_id);
 			if (!modal) return undefined;
 			return this.executeModalHandler(
 				modal.handler,
@@ -567,11 +620,11 @@ export class MiniInteraction {
 
 				const responseData = "data" in response ? response.data ?? {} : {};
 				if (messageId === "@original") {
-					await this.rest.editOriginal(token, responseData);
+					await this.getRestClient().editOriginal(token, responseData);
 					followUpSent = true;
 					return;
 				}
-				await this.rest.createFollowup(token, responseData);
+				await this.getRestClient().createFollowup(token, responseData);
 				followUpSent = true;
 			},
 		};
@@ -629,7 +682,7 @@ export class MiniInteraction {
 				!this.isDeferredResponse(result)
 			) {
 				const responseData = "data" in result ? result.data ?? {} : {};
-				await this.rest.editOriginal(interaction.token, responseData);
+				await this.getRestClient().editOriginal(interaction.token, responseData);
 			}
 			if (initialResponseCommitted) {
 				return undefined;
@@ -639,6 +692,7 @@ export class MiniInteraction {
 		} finally {
 			if (autoDeferTimer) clearTimeout(autoDeferTimer);
 			if (timeoutWarningTimer) clearTimeout(timeoutWarningTimer);
+			this.responseStates.delete(interaction.id);
 		}
 	}
 
@@ -661,6 +715,9 @@ export class MiniInteraction {
 			commands: [],
 			components: [],
 			modals: [],
+			commandLookup: new Map(),
+			componentLookup: new Map(),
+			modalLookup: new Map(),
 		};
 
 		for (const { filePath, value } of commands) {
@@ -686,7 +743,39 @@ export class MiniInteraction {
 			}
 		}
 
+		for (const command of loaded.commands) {
+			const payload = this.resolveCommandPayload(command) as {
+				name?: unknown;
+				type?: unknown;
+			};
+			if (typeof payload.name !== "string") continue;
+			const type =
+				typeof payload.type === "number"
+					? (payload.type as ApplicationCommandType)
+					: ApplicationCommandType.ChatInput;
+			const key = this.commandLookupKey(type, payload.name);
+			if (!loaded.commandLookup.has(key)) {
+				loaded.commandLookup.set(key, command);
+			}
+		}
+
+		for (const component of loaded.components) {
+			if (!loaded.componentLookup.has(component.customId)) {
+				loaded.componentLookup.set(component.customId, component);
+			}
+		}
+
+		for (const modal of loaded.modals) {
+			if (!loaded.modalLookup.has(modal.customId)) {
+				loaded.modalLookup.set(modal.customId, modal);
+			}
+		}
+
 		return loaded;
+	}
+
+	private commandLookupKey(type: ApplicationCommandType, name: string): string {
+		return `${type}:${name}`;
 	}
 
 	private async loadDirectory(directory: string): Promise<Array<{ filePath: string; value: unknown }>> {
@@ -789,14 +878,6 @@ export class MiniInteraction {
 			"handler" in value &&
 			typeof (value as { handler: unknown }).handler === "function"
 		);
-	}
-
-	private getCommandName(command: InteractionCommand): string | undefined {
-		const data = command.data as { name?: string; toJSON?: () => { name?: string } };
-		if (typeof data.toJSON === "function") {
-			return data.toJSON().name;
-		}
-		return data.name;
 	}
 
 	private resolveCommandPayload(command: InteractionCommand): Record<string, unknown> {
@@ -991,7 +1072,7 @@ export class MiniInteraction {
 				const publicKey =
 					this.options.publicKey ??
 					env.DISCORD_PUBLIC_KEY ??
-					process.env.DISCORD_PUBLIC_KEY;
+					(typeof process !== "undefined" ? process.env.DISCORD_PUBLIC_KEY : undefined);
 
 				if (!publicKey) {
 					return new Response(
@@ -1021,6 +1102,7 @@ export class MiniInteraction {
 					);
 				}
 
+				this.primeRestClient(env);
 				const dispatchPromise = this.dispatch(interaction, commitInitialResponse);
 				const backgroundPromise = dispatchPromise.catch((error) => {
 					if (this.options.debug) {
@@ -1177,7 +1259,7 @@ export class MiniInteraction {
 					return this.renderTemplateResponse(options.templates.missingCode);
 				}
 
-				if (state && cookieState && state !== cookieState) {
+				if (!state || !cookieState || state !== cookieState) {
 					return this.renderTemplateResponse(options.templates.invalidState);
 				}
 
@@ -1206,18 +1288,19 @@ export class MiniInteraction {
 		appSecret: string;
 		redirectUri: string;
 	} {
+		const processEnv = typeof process !== "undefined" ? process.env : undefined;
 		const appId =
 			this.options.applicationId ??
 			(env?.DISCORD_APPLICATION_ID) ??
-			process.env.DISCORD_APPLICATION_ID ??
-			process.env.DISCORD_APP_ID;
+			processEnv?.DISCORD_APPLICATION_ID ??
+			processEnv?.DISCORD_APP_ID;
 		const appSecret =
 			(env?.DISCORD_CLIENT_SECRET) ??
-			process.env.DISCORD_CLIENT_SECRET ??
-			process.env.DISCORD_APPLICATION_SECRET;
+			processEnv?.DISCORD_CLIENT_SECRET ??
+			processEnv?.DISCORD_APPLICATION_SECRET;
 		const redirectUri =
 			(env?.DISCORD_REDIRECT_URI) ??
-			process.env.DISCORD_REDIRECT_URI;
+			processEnv?.DISCORD_REDIRECT_URI;
 
 		if (!appId || !appSecret || !redirectUri) {
 			throw new Error(
