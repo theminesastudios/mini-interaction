@@ -744,10 +744,18 @@ export class MiniInteraction {
 		}
 
 		for (const command of loaded.commands) {
-			const payload = this.resolveCommandPayload(command) as {
-				name?: unknown;
-				type?: unknown;
-			};
+			let payload: { name?: unknown; type?: unknown };
+			try {
+				payload = this.resolveCommandPayload(command) as {
+					name?: unknown;
+					type?: unknown;
+				};
+			} catch (error) {
+				if (this.options.debug) {
+					console.warn("[MiniInteraction] Ignored invalid command module:", error);
+				}
+				continue;
+			}
 			if (typeof payload.name !== "string") continue;
 			const type =
 				typeof payload.type === "number"

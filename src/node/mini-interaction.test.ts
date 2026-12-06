@@ -74,6 +74,34 @@ test("compat response state is cleaned up after dispatch", async () => {
 	});
 });
 
+
+test("invalid command modules do not break component dispatch", async () => {
+	await withTempModule({
+		"commands/broken.mjs": `export default { data: undefined, handler: () => ({ type: 4 }) };`,
+		"components/button.mjs": `export default { customId: "ok", handler: () => ({ type: 4, data: { content: "component" } }) };`,
+	}, async (root) => {
+		const mini = new MiniInteraction({
+			commandsDirectory: path.join(root, "commands"),
+			componentsDirectory: path.join(root, "components"),
+			applicationId: "app",
+			token: "token",
+		});
+		const interaction = {
+			type: 3,
+			id: "component-interaction",
+			token: "token",
+			application_id: "app",
+			version: 1,
+			data: { custom_id: "ok", component_type: 2 },
+		};
+
+		const response = await (mini as unknown as { dispatch(interaction: unknown): Promise<{ data?: { content?: string } }> })
+			.dispatch(interaction);
+
+		assert.equal(response.data?.content, "component");
+	});
+});
+
 test("cloudflare OAuth callback rejects a missing state before exchanging the code", async () => {
 	const mini = new MiniInteraction({ applicationId: "app", token: "token" });
 	const handler = mini.cloudflareOAuthCallback({
