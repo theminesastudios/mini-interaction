@@ -56,7 +56,10 @@ async function generate(options: GenerateOptions): Promise<void> {
 		["commands", options.commands] as const,
 		["components", options.components] as const,
 		["modals", options.modals] as const,
-	].map(async ([name, directory]) => [name, (await walk(path.resolve(cwd, directory))).sort()] as const));
+	].map(async ([name, directory]) => [
+		name,
+		(await walk(path.resolve(cwd, directory))).filter((file) => path.resolve(file) !== outFile).sort(),
+	] as const));
 
 	const imports: string[] = [];
 	const arrays: string[] = [];
