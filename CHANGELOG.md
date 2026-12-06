@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0
+
+### Added
+- Positional file-module factories: `command(data, handler)`, `userCommand`, `messageCommand`, `entryPointCommand`, `component(customId, handler)`, and `modal(customId, handler)`. The object-shaped `define*` helpers remain supported.
+
+### Fixed
+- Deferred initial responses are returned before slow handlers finish; immediate deferred edits collapse into one initial response, and later edits use the interaction webhook after the initial response can flush.
+- Interaction follow-ups preserve the `ephemeral: true` convenience flag while regular channel/webhook messages still reject ephemeral flags.
+- The manifest generator fails for explicitly configured unreadable module directories instead of producing an empty manifest that could overwrite deployed commands.
+- Invalid legacy command modules no longer prevent unrelated component or modal dispatch.
+- Duplicate exact component registrations keep the first handler, matching the legacy adapter.
+- Empty `flags: []` arrays are omitted from serialized message payloads.
+
 ## 0.16.0
 
 ### Added
