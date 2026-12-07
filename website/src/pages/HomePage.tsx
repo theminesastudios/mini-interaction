@@ -2,7 +2,6 @@ import { ArrowRight, BookOpen, Component, Copy, ExternalLink } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import DiscordInteractionShowcase from "@/components/DiscordInteractionShowcase";
 
 const people = [
   { name: "Mica", src: "/assets/team/avatar-mica.svg" },
@@ -130,7 +129,6 @@ export default function HomePage() {
           </Card>
         </section>
 
-        <DiscordInteractionShowcase />
       </main>
     </div>
   );
