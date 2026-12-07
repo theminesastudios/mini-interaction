@@ -4,6 +4,7 @@
 
 ### Added
 - `mini-interactions/github`: Fetch-only GitHub OAuth helpers plus typed REST/GraphQL clients for issues, pull requests, Projects v2, and Actions/CI-CD operations.
+- `createGitHubWebhooks`: signature-verified inbound GitHub webhook endpoints with chainable typed handlers for pushes, issues, pull requests, releases, checks, and workflow runs/jobs, plus action filtering, `waitUntil`, and delivery-id context for idempotent Discord reactions.
 
 ## 0.17.0
 

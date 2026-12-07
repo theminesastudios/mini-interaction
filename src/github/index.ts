@@ -17,6 +17,42 @@ export {
 	GitHubClient,
 	GitHubGraphQLRequestError,
 } from "./GitHubClient.js";
+export {
+	createGitHubWebhooks,
+	GitHubWebhookEndpoint,
+	GitHubWebhookRouter,
+} from "./GitHubWebhooks.js";
+export type {
+	GitHubWebhookContext,
+	GitHubWebhookEndpointOptions,
+	GitHubWebhookEndpointResult,
+	GitHubWebhookErrorHandler,
+	GitHubWebhookHandler,
+	GitHubWebhookHttpRequest,
+} from "./GitHubWebhooks.js";
+export type {
+	GitHubCheckRunEvent,
+	GitHubCheckSuiteEvent,
+	GitHubIssueCommentEvent,
+	GitHubIssuesEvent,
+	GitHubPullRequestEvent,
+	GitHubPushCommit,
+	GitHubPushEvent,
+	GitHubReleaseEvent,
+	GitHubWebhookEventMap,
+	GitHubWebhookEventName,
+	GitHubWebhookPayload,
+	GitHubWebhookRepository,
+	GitHubWebhookRequest,
+	GitHubWebhookSender,
+	GitHubWorkflowJobEvent,
+	GitHubWorkflowRunEvent,
+} from "./GitHubWebhookEvents.js";
+export {
+	InvalidGitHubWebhookSignatureError,
+	verifyGitHubWebhookRequest,
+} from "./GitHubWebhookVerifier.js";
+export type { VerifyGitHubWebhookRequest } from "./GitHubWebhookVerifier.js";
 export type {
 	CreateIssueOptions,
 	CreatePullRequestOptions,

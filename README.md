@@ -9,7 +9,7 @@
 | `mini-interactions` | Discord interactions, bot runtime, builders, REST, lobbies, identity profiles |
 | `mini-interactions/database` | Optional MongoDB-backed document storage |
 | `mini-interactions/oauth2` | Discord OAuth2 URLs, token exchange, refresh, revocation, typed scopes |
-| `mini-interactions/github` | GitHub OAuth, issues, pull requests, Projects v2, and Actions/CI-CD helpers |
+| `mini-interactions/github` | GitHub OAuth, repository automation, webhook events, Projects v2, and Actions/CI-CD helpers |
 | `mini-interactions/webhooks` | Signature-verified Discord webhook event endpoints |
 | `mini-interactions/node` | Legacy Node/Vercel filesystem adapter (`MiniInteraction`) |
 
@@ -288,6 +288,46 @@ await github.dispatchWorkflow("owner/repo", "ci.yml", "main", {
 
 Issues and pull requests cover create/read/update/list/comment/merge operations. Projects use GitHub Projects v2 GraphQL mutations, including project creation, updates, item insertion, and field-value updates. CI/CD helpers list workflows and runs, dispatch workflows, rerun or cancel runs, and inspect jobs.
 
+### Inbound GitHub webhooks
+
+The smallest integration is a chainable endpoint. Handlers can use your existing Discord REST client, so a GitHub event can become a Discord message with only the business logic in the middle:
+
+```ts
+import { DiscordRestClient } from "mini-interactions";
+import { createGitHubWebhooks } from "mini-interactions/github";
+
+const discord = new DiscordRestClient({
+  token: process.env.DISCORD_BOT_TOKEN!,
+  applicationId: process.env.DISCORD_APPLICATION_ID!,
+});
+
+const githubEvents = createGitHubWebhooks({
+  secret: process.env.GITHUB_WEBHOOK_SECRET!,
+})
+  .onPush(async (push) => {
+    await discord.sendMessage({
+      channelId: process.env.DISCORD_GITHUB_CHANNEL_ID!,
+      content: `${push.repository?.full_name}: ${push.after.slice(0, 7)} pushed to ${push.ref}`,
+    });
+  })
+  .onPullRequest("opened", async (pr) => {
+    await discord.sendMessage({
+      channelId: process.env.DISCORD_GITHUB_CHANNEL_ID!,
+      content: `PR #${pr.number} opened: ${pr.pull_request.title}`,
+    });
+  })
+  .onWorkflowRun("completed", async (run) => {
+    await discord.sendMessage({
+      channelId: process.env.DISCORD_GITHUB_CHANNEL_ID!,
+      content: `CI ${run.workflow_run.conclusion}: ${run.workflow_run.name}`,
+    });
+  });
+
+export const POST = githubEvents.fetch;
+```
+
+Deliveries are HMAC-SHA256 verified before dispatch. First-class helpers cover push, issues, issue comments, pull requests, releases, check runs/suites, workflow jobs, and workflow runs; `.on(event, action?, handler)` covers every other GitHub event. Use `ctx.delivery` for idempotency because GitHub retries failed deliveries, and pass `waitUntil` when your platform supports background completion.
+
 ## Webhook events module
 
 ```ts
@@ -342,7 +382,7 @@ New projects should prefer `createBot` from `mini-interactions`.
 mini-interactions            edge-safe interaction runtime + REST/builders
 mini-interactions/database   optional MongoDB persistence
 mini-interactions/oauth2     Discord OAuth2 client and typed scope registry
-mini-interactions/github     GitHub OAuth, repository automation, Projects, Actions
+mini-interactions/github     GitHub OAuth, automation, webhooks, Projects, Actions
 mini-interactions/webhooks   webhook event verification and routing
 mini-interactions/node       legacy Node/Vercel compatibility layer
 ```
@@ -355,6 +395,7 @@ The core package has no MongoDB, Node filesystem, or Vercel-specific runtime dep
 - Ping interactions are answered before application handlers run.
 - OAuth state must be validated by your callback flow; never exchange a code when the state cookie/query parameter is absent or mismatched.
 - GitHub tokens should use the narrowest scopes required; `repo`, `workflow`, and `project` are powerful scopes.
+- GitHub webhook handlers must use the `X-GitHub-Delivery` id for idempotency because GitHub retries non-2xx responses.
 - Bot tokens and client secrets belong in platform secrets, not in source control.
 
 ## License
