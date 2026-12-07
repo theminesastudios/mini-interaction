@@ -518,7 +518,7 @@ function templateCode(value: string) {
   while ((match = pattern.exec(value))) {
     const text = value.slice(lastIndex, match.index);
     if (text) parts.push(JSON.stringify(text));
-    if (match[1]) parts.push(`String(${normalizeExpression(match[1])} ?? "")`);
+    if (match[1]) parts.push(`String((${normalizeExpression(match[1])}) ?? "")`);
     lastIndex = match.index + match[0].length;
   }
   if (!parts.length) return JSON.stringify(value);
