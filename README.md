@@ -12,6 +12,10 @@
 | `mini-interactions/webhooks` | Signature-verified Discord webhook event endpoints |
 | `mini-interactions/node` | Legacy Node/Vercel filesystem adapter (`MiniInteraction`) |
 
+## Documentation and visual builder
+
+The interactive documentation and visual interaction builder live in [`website/`](website/) and are deployed at [mini-interaction.theminesa.studio](https://mini-interaction.theminesa.studio). Pull requests that change the website receive Cloudflare Workers preview deployments through GitHub Actions.
+
 ## Install
 
 ```bash
