@@ -189,7 +189,7 @@ function FlowEditor() {
 
   const onConnect = useCallback((connection: Connection) => {
     if (!connection.source || !connection.target || connection.source === connection.target) return;
-    setEdges((current) => addEdge({ ...connection, animated: true, type: "smoothstep" }, current.filter((edge) => !(edge.target === connection.target && edge.targetHandle === connection.targetHandle) && !(edge.source === connection.source && edge.sourceHandle === connection.sourceHandle))));
+    setEdges((current) => addEdge({ ...connection, animated: true, type: "smoothstep" }, current.filter((edge) => !(edge.source === connection.source && edge.sourceHandle === connection.sourceHandle))));
   }, []);
 
   const addNode = useCallback((type: string, position?: { x: number; y: number }) => {
@@ -397,7 +397,8 @@ function FlowEditor() {
 }
 
 function generateTypeScript(nodes: Node[], edges: Edge[]) {
-  const startNode = nodes.find((node) => (node.data as any).nodeType === "slash-command") ?? nodes.find((node) => (node.data as any).nodeType === "button");
+  const triggers = nodes.filter((node) => ["slash-command", "button"].includes((node.data as any).nodeType));
+  const startNode = triggers.find((node) => edges.some((edge) => edge.source === node.id)) ?? triggers.find((node) => (node.data as any).nodeType === "slash-command") ?? triggers.find((node) => (node.data as any).nodeType === "button");
   if (!startNode) return "// Add a Slash Command or Button trigger to generate TypeScript.";
   const startType = (startNode.data as any).nodeType;
   const trigger = (startNode.data as any).config ?? {};
