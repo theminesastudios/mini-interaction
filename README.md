@@ -9,6 +9,7 @@
 | `mini-interactions` | Discord interactions, bot runtime, builders, REST, lobbies, identity profiles |
 | `mini-interactions/database` | Optional MongoDB-backed document storage |
 | `mini-interactions/oauth2` | Discord OAuth2 URLs, token exchange, refresh, revocation, typed scopes |
+| `mini-interactions/github` | GitHub OAuth, issues, pull requests, Projects v2, and Actions/CI-CD helpers |
 | `mini-interactions/webhooks` | Signature-verified Discord webhook event endpoints |
 | `mini-interactions/node` | Legacy Node/Vercel filesystem adapter (`MiniInteraction`) |
 
@@ -244,6 +245,49 @@ const authorization = await oauth.getAuthorizationInfo(tokens.access_token);
 
 The scope registry is typed and documented. Invalid combinations are rejected locally with machine-readable errors instead of failing after a user-facing redirect.
 
+## GitHub module
+
+GitHub OAuth and repository automation are included through the `github` subpath. The client is Fetch-only, so it works in Node, Bun, Vercel functions, and Cloudflare Workers:
+
+```ts
+import {
+  GitHubClient,
+  GitHubOAuthBuilder,
+  GitHubOAuthScope,
+} from "mini-interactions/github";
+
+const oauth = new GitHubOAuthBuilder({
+  clientId: process.env.GITHUB_CLIENT_ID!,
+  clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+  redirectUri: "https://example.com/github/callback",
+  scopes: [GitHubOAuthScope.Repo, GitHubOAuthScope.Workflow, GitHubOAuthScope.Project],
+});
+
+const { url, state } = oauth.build();
+// Redirect the user to `url`; verify `state` in the callback before exchanging.
+const tokens = await oauth.exchangeCode(code);
+
+const github = new GitHubClient({ token: tokens.access_token });
+const issue = await github.createIssue("owner/repo", {
+  title: "Bug report",
+  body: "Reported from the app",
+  labels: ["bug"],
+});
+
+await github.createPullRequest("owner/repo", {
+  title: "Fix bug",
+  head: "fix/bug",
+  base: "main",
+  body: `Closes #${issue.number}`,
+});
+
+await github.dispatchWorkflow("owner/repo", "ci.yml", "main", {
+  environment: "staging",
+});
+```
+
+Issues and pull requests cover create/read/update/list/comment/merge operations. Projects use GitHub Projects v2 GraphQL mutations, including project creation, updates, item insertion, and field-value updates. CI/CD helpers list workflows and runs, dispatch workflows, rerun or cancel runs, and inspect jobs.
+
 ## Webhook events module
 
 ```ts
@@ -297,7 +341,8 @@ New projects should prefer `createBot` from `mini-interactions`.
 ```text
 mini-interactions            edge-safe interaction runtime + REST/builders
 mini-interactions/database   optional MongoDB persistence
-mini-interactions/oauth2     OAuth2 client and typed scope registry
+mini-interactions/oauth2     Discord OAuth2 client and typed scope registry
+mini-interactions/github     GitHub OAuth, repository automation, Projects, Actions
 mini-interactions/webhooks   webhook event verification and routing
 mini-interactions/node       legacy Node/Vercel compatibility layer
 ```
@@ -309,6 +354,7 @@ The core package has no MongoDB, Node filesystem, or Vercel-specific runtime dep
 - Every interaction request is Ed25519-verified before dispatch.
 - Ping interactions are answered before application handlers run.
 - OAuth state must be validated by your callback flow; never exchange a code when the state cookie/query parameter is absent or mismatched.
+- GitHub tokens should use the narrowest scopes required; `repo`, `workflow`, and `project` are powerful scopes.
 - Bot tokens and client secrets belong in platform secrets, not in source control.
 
 ## License

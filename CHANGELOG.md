@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `mini-interactions/github`: Fetch-only GitHub OAuth helpers plus typed REST/GraphQL clients for issues, pull requests, Projects v2, and Actions/CI-CD operations.
+
 ## 0.17.0
 
 ### Added
