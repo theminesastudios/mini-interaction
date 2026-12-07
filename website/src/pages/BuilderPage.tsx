@@ -396,82 +396,72 @@ function FlowEditor() {
   );
 }
 
-function findMergeNode(trueStart: string | undefined, falseStart: string | undefined, edges: Edge[]) {
-  if (!trueStart || !falseStart) return undefined;
-  const distances = (start: string) => {
-    const seen = new Map([[start, 0]]);
-    const queue = [start];
-    for (let index = 0; index < queue.length; index++) {
-      const id = queue[index];
-      for (const edge of edges.filter((item) => item.source === id)) {
-        if (!seen.has(edge.target)) {
-          seen.set(edge.target, (seen.get(id) ?? 0) + 1);
-          queue.push(edge.target);
-        }
-      }
-    }
-    return seen;
-  };
-  const trueDistances = distances(trueStart);
-  const falseDistances = distances(falseStart);
-  let merge: string | undefined;
-  let mergeDistance = Number.POSITIVE_INFINITY;
-  for (const [id, trueDistance] of trueDistances) {
-    const falseDistance = falseDistances.get(id);
-    if (falseDistance === undefined) continue;
-    const total = trueDistance + falseDistance;
-    if (total < mergeDistance) {
-      merge = id;
-      mergeDistance = total;
-    }
-  }
-  return merge;
-}
-
 function generateTypeScript(nodes: Node[], edges: Edge[]) {
   const triggers = nodes.filter((node) => ["slash-command", "button"].includes((node.data as any).nodeType));
   const startNode = triggers.find((node) => edges.some((edge) => edge.source === node.id)) ?? triggers.find((node) => (node.data as any).nodeType === "slash-command") ?? triggers.find((node) => (node.data as any).nodeType === "button");
   if (!startNode) return "// Add a Slash Command or Button trigger to generate TypeScript.";
   const startType = (startNode.data as any).nodeType;
   const trigger = (startNode.data as any).config ?? {};
-  const body: string[] = [];
-
   const edgeFrom = (nodeId: string, handles: string[]) => edges.find((edge) => edge.source === nodeId && handles.includes(edge.sourceHandle ?? "next"));
-  const emitChain = (nodeId: string | undefined, depth: number, inherited: Set<string>, stopId?: string) => {
-    const path = new Set(inherited);
-    let current = nodes.find((node) => node.id === nodeId);
-    while (current && current.id !== stopId && !path.has(current.id)) {
-      path.add(current.id);
-      const type = (current.data as any).nodeType;
-      const config = (current.data as any).config ?? {};
-      const pad = "    ".repeat(depth);
-      if (type === "reply") {
-        body.push(`${pad}return interaction.reply({`, `${pad}  content: ${templateCode(config.content || "Hello!")},`);
-        if (config.visibility === "ephemeral") body.push(`${pad}  flags: MessageFlags.Ephemeral,`);
-        body.push(`${pad}});`);
-        return;
-      }
-      if (type === "set-variable") body.push(`${pad}const ${camel(config.name || "value")} = ${templateCode(config.value || "")};`);
-      if (type === "database-get") body.push(`${pad}const storedValue = await database.get(${templateCode(config.key || "key")});`);
-      if (type === "http-request") body.push(`${pad}const response = await fetch(${templateCode(config.url || "https://api.example.com")}, { method: ${JSON.stringify(config.method || "GET")} });`);
-      if (type === "condition") {
-        const trueEdge = edgeFrom(current.id, ["true"]);
-        const falseEdge = edgeFrom(current.id, ["false"]);
-        const mergeId = findMergeNode(trueEdge?.target, falseEdge?.target, edges);
-        body.push(`${pad}if (${expressionCode(config.expression || "true")}) {`);
-        emitChain(trueEdge?.target, depth + 1, path, mergeId);
-        body.push(`${pad}} else {`);
-        emitChain(falseEdge?.target, depth + 1, path, mergeId);
-        body.push(`${pad}}`);
-        if (!mergeId) return;
-        current = nodes.find((node) => node.id === mergeId);
-        continue;
-      }
-      current = nodes.find((node) => node.id === edgeFrom(current!.id, ["next", ""])?.target);
-    }
+  const entryTarget = edgeFrom(startNode.id, ["next", ""])?.target;
+
+  const reachable: Node[] = [];
+  const seen = new Set<string>([startNode.id]);
+  const visit = (nodeId: string | undefined) => {
+    if (!nodeId || seen.has(nodeId)) return;
+    const node = nodes.find((item) => item.id === nodeId);
+    if (!node) return;
+    seen.add(nodeId);
+    reachable.push(node);
+    if ((node.data as any).nodeType === "reply") return;
+    for (const edge of edges.filter((item) => item.source === nodeId)) visit(edge.target);
   };
-  emitChain(edgeFrom(startNode.id, ["next", ""])?.target, 1, new Set([startNode.id]));
-  if (!body.some((line) => line.startsWith("    return interaction.reply"))) body.push('    return interaction.reply({ content: "Configure this generated flow before production use." });');
+  visit(entryTarget);
+
+  const flowNames = new Map(reachable.map((node, index) => [node.id, `flow${index}`]));
+  const callFor = (nodeId: string | undefined) => nodeId && flowNames.has(nodeId) ? `${flowNames.get(nodeId)}()` : "undefined";
+  const variableNames = Array.from(new Set(
+    reachable
+      .filter((node) => (node.data as any).nodeType === "set-variable")
+      .map((node) => camel((node.data as any).config?.name || "value")),
+  ));
+  if (reachable.some((node) => (node.data as any).nodeType === "database-get")) variableNames.push("storedValue");
+  if (reachable.some((node) => (node.data as any).nodeType === "http-request")) variableNames.push("response");
+
+  const body: string[] = variableNames.map((name) => `    let ${name};`);
+  for (const node of reachable) {
+    const type = (node.data as any).nodeType;
+    const config = (node.data as any).config ?? {};
+    const name = flowNames.get(node.id)!;
+    body.push(`    async function ${name}() {`);
+    const pad = "      ";
+    if (type === "reply") {
+      body.push(`${pad}return interaction.reply({`, `${pad}  content: ${templateCode(config.content || "Hello!")},`);
+      if (config.visibility === "ephemeral") body.push(`${pad}  flags: MessageFlags.Ephemeral,`);
+      body.push(`${pad}});`);
+    } else if (type === "condition") {
+      const trueTarget = edgeFrom(node.id, ["true"])?.target;
+      const falseTarget = edgeFrom(node.id, ["false"])?.target;
+      body.push(`${pad}if (${expressionCode(config.expression || "true")}) {`);
+      body.push(`${pad}  return ${callFor(trueTarget)};`);
+      body.push(`${pad}}`);
+      body.push(`${pad}return ${callFor(falseTarget)};`);
+    } else {
+      if (type === "set-variable") body.push(`${pad}${camel(config.name || "value")} = ${templateCode(config.value || "")};`);
+      if (type === "database-get") body.push(`${pad}storedValue = await database.get(${templateCode(config.key || "key")});`);
+      if (type === "http-request") body.push(`${pad}response = await fetch(${templateCode(config.url || "https://api.example.com")}, { method: ${JSON.stringify(config.method || "GET")} });`);
+      body.push(`${pad}return ${callFor(edgeFrom(node.id, ["next", ""])?.target)};`);
+    }
+    body.push("    }");
+  }
+
+  const entryName = entryTarget ? flowNames.get(entryTarget) : undefined;
+  if (entryName) {
+    body.push(`    const result = await ${entryName}();`);
+    body.push('    if (!result) return interaction.reply({ content: "Configure this generated flow before production use." });');
+  } else {
+    body.push('    return interaction.reply({ content: "Configure this generated flow before production use." });');
+  }
   if (body.some((line) => line.includes("interactionUser"))) body.unshift("    const interactionUser = interaction.user ?? interaction.member?.user;");
   const messageFlagsImport = body.some((line) => line.includes("MessageFlags.")) ? ", MessageFlags" : "";
 
