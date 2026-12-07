@@ -111,6 +111,55 @@ bot.autocomplete("search", async (autocomplete) => {
     <div class="callout note"><p>Slow operations should call <code>deferReply()</code> explicitly. Discord requires the initial interaction response within approximately three seconds.</p></div>`,
   },
   {
+    id: "mini-app",
+    title: "mini-app template",
+    html: `<div class="section-heading">
+      <span class="section-kicker">Start</span>
+      <h2>Start from mini-app</h2>
+      <p><a href="https://github.com/theminesastudios/mini-app" target="_blank" rel="noreferrer"><code>mini-app</code></a> is the reference starter for a minimal HTTP-interaction Discord app. It demonstrates the current <code>mini-interactions</code> module factories, generated static manifests, command registration, edge endpoint shape, and optional linked-roles/OAuth pieces.</p>
+    </div>
+    <div class="install-card">
+      <div>
+        <span class="prompt">$</span>
+        <code>git clone https://github.com/theminesastudios/mini-app.git</code>
+      </div>
+      <button class="copy-button" data-copy="git clone https://github.com/theminesastudios/mini-app.git">Copy</button>
+    </div>
+    <h3>Minimal HTTP-interaction app</h3>
+    <p>The smallest production-shaped setup is one command module, one generated manifest, and one endpoint:</p>
+    <pre><code>api/interactions.ts        # export default bot.fetch
+src/commands/ping.ts       # command(...) module
+src/mini-interactions.generated.ts</code></pre>
+    <pre><code>import { command, CommandBuilder } from "mini-interactions";
+
+export const ping = command(
+  new CommandBuilder().setName("ping").setDescription("Ping"),
+  (interaction) => interaction.reply({ content: "Pong!" }),
+);</code></pre>
+    <pre><code>import { createBot } from "mini-interactions";
+import { registerMiniInteractions } from "../src/mini-interactions.generated.js";
+
+const bot = createBot();
+registerMiniInteractions(bot);
+
+export default bot.fetch;</code></pre>
+    <h3>Template workflow</h3>
+    <div class="steps">
+      <article><b>1</b><div><h3>Install and configure</h3><pre><code>bun install
+cp env.example .env</code></pre><p>Fill in <code>DISCORD_PUBLIC_KEY</code>, <code>DISCORD_APPLICATION_ID</code>, and <code>DISCORD_BOT_TOKEN</code>. OAuth and MongoDB values are only needed for the included linked-roles flow.</p></div></article>
+      <article><b>2</b><div><h3>Generate and register</h3><pre><code>bun run generate
+bun run register</code></pre><p>The generator statically imports modules from <code>src/commands</code>, <code>src/components</code>, and <code>src/modals</code>; registration publishes command metadata to Discord.</p></div></article>
+      <article><b>3</b><div><h3>Deploy and connect Discord</h3><p>Deploy the template, then set the Developer Portal interactions endpoint to <code>https://your-app.example/api/interactions</code>. The endpoint is just <code>bot.fetch</code>.</p></div></article>
+    </div>
+    <h3>Add a feature</h3>
+    <pre><code>import { component } from "mini-interactions";
+
+export const confirm = component("confirm", (interaction) =>
+  interaction.update({ content: "Confirmed", components: [] }),
+);</code></pre>
+    <p>Create the file in the matching convention directory and run <code>bun run generate</code>. Component and modal modules use <code>component(customId, handler)</code> and <code>modal(customId, handler)</code>.</p>`,
+  },
+  {
     id: "deployment",
     title: "Deployment",
     html: `<div class="section-heading">

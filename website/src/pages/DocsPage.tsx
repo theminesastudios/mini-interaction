@@ -46,7 +46,7 @@ hljs.registerLanguage("shell", shell);
 hljs.registerLanguage("typescript", typescript);
 
 const groups = [
-  { label: "Start", icon: Rocket, ids: ["overview", "discord-setup", "quickstart", "deployment"] },
+  { label: "Start", icon: Rocket, ids: ["overview", "discord-setup", "quickstart", "mini-app", "deployment"] },
   { label: "Core", icon: ShieldCheck, ids: ["verification", "router", "context", "miniinteraction", "interaction-objects"] },
   { label: "Build", icon: Component, ids: ["commands", "components", "embeds", "modals"] },
   { label: "Platform", icon: Cloud, ids: ["rest", "oauth", "database", "webhooks"] },
@@ -61,6 +61,7 @@ const iconById: Record<string, typeof Rocket> = {
   verification: ShieldCheck,
   router: SquareTerminal,
   context: Braces,
+  "mini-app": Rocket,
   miniinteraction: Blocks,
   "interaction-objects": FileCode2,
   commands: SquareTerminal,
