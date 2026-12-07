@@ -68,8 +68,8 @@ const definitions: Record<string, Definition> = {
   },
   condition: {
     group: "Logic", category: "logic", title: "Condition", description: "Routes execution using a boolean expression.", inputs: ["input"], outputs: ["true", "false"],
-    fields: [{ key: "expression", label: "Expression", type: "textarea", placeholder: "{{ interaction.user.bot }} === false", help: "Stored as configuration and emitted as a generated-code branch." }],
-    defaults: { expression: "{{ interaction.user.bot }} === false" },
+    fields: [{ key: "expression", label: "Expression", type: "textarea", placeholder: "{{ interactionUser.bot }} === false", help: "Stored as configuration and emitted as a generated-code branch." }],
+    defaults: { expression: "{{ interactionUser.bot }} === false" },
   },
   reply: {
     group: "Discord", category: "discord", title: "Reply", description: "Responds to the current interaction.", inputs: ["input"], outputs: [],
@@ -91,13 +91,13 @@ const definitions: Record<string, Definition> = {
     group: "Data", category: "data", title: "Set Variable", description: "Stores a value for later nodes.", inputs: ["input"], outputs: ["next"],
     fields: [
       { key: "name", label: "Variable name", type: "text", placeholder: "username" },
-      { key: "value", label: "Value", type: "text", placeholder: "{{ interaction.user.username }}" },
+      { key: "value", label: "Value", type: "text", placeholder: "{{ interactionUser.username }}" },
     ],
-    defaults: { name: "username", value: "{{ interaction.user.username }}" },
+    defaults: { name: "username", value: "{{ interactionUser.username }}" },
   },
   "database-get": {
     group: "Data", category: "data", title: "Database Get", description: "Reads a value from the configured database.", inputs: ["input"], outputs: ["next"],
-    fields: [{ key: "key", label: "Key", type: "text", placeholder: "user:{{ interaction.user.id }}" }], defaults: { key: "user:{{ interaction.user.id }}" },
+    fields: [{ key: "key", label: "Key", type: "text", placeholder: "user:{{ interactionUser.id }}" }], defaults: { key: "user:{{ interactionUser.id }}" },
   },
 };
 
@@ -414,14 +414,14 @@ function generateTypeScript(nodes: Node[], edges: Edge[]) {
       const config = (current.data as any).config ?? {};
       const pad = "    ".repeat(depth);
       if (type === "reply") {
-        body.push(`${pad}return interaction.reply({`, `${pad}  content: ${JSON.stringify(config.content || "Hello!")},`);
+        body.push(`${pad}return interaction.reply({`, `${pad}  content: ${templateCode(config.content || "Hello!")},`);
         if (config.visibility === "ephemeral") body.push(`${pad}  flags: MessageFlags.Ephemeral,`);
         body.push(`${pad}});`);
         return;
       }
-      if (type === "set-variable") body.push(`${pad}const ${camel(config.name || "value")} = ${JSON.stringify(config.value || "")};`);
-      if (type === "database-get") body.push(`${pad}const storedValue = await database.get(${JSON.stringify(config.key || "key")});`);
-      if (type === "http-request") body.push(`${pad}const response = await fetch(${JSON.stringify(config.url || "https://api.example.com")}, { method: ${JSON.stringify(config.method || "GET")} });`);
+      if (type === "set-variable") body.push(`${pad}const ${camel(config.name || "value")} = ${templateCode(config.value || "")};`);
+      if (type === "database-get") body.push(`${pad}const storedValue = await database.get(${templateCode(config.key || "key")});`);
+      if (type === "http-request") body.push(`${pad}const response = await fetch(${templateCode(config.url || "https://api.example.com")}, { method: ${JSON.stringify(config.method || "GET")} });`);
       if (type === "condition") {
         const trueEdge = edgeFrom(current.id, ["true"]);
         const falseEdge = edgeFrom(current.id, ["false"]);
@@ -436,7 +436,8 @@ function generateTypeScript(nodes: Node[], edges: Edge[]) {
     }
   };
   emitChain(edgeFrom(startNode.id, ["next", ""])?.target, 1, new Set([startNode.id]));
-  if (!body.some((line) => line.includes("return interaction.reply"))) body.push('    return interaction.reply({ content: "Configure this generated flow before production use." });');
+  if (!body.some((line) => line.startsWith("    return interaction.reply"))) body.push('    return interaction.reply({ content: "Configure this generated flow before production use." });');
+  if (body.some((line) => line.includes("interactionUser"))) body.unshift("    const interactionUser = interaction.user ?? interaction.member?.user;");
   const messageFlagsImport = body.some((line) => line.includes("MessageFlags.")) ? ", MessageFlags" : "";
 
   if (startType === "button") {
@@ -466,8 +467,29 @@ function generateTypeScript(nodes: Node[], edges: Edge[]) {
   ].join("\n");
 }
 
+function normalizeExpression(value: string) {
+  return value.replace(/\binteraction\.user\b/g, "interactionUser");
+}
+
 function expressionCode(value: string) {
-  return value.replace(/{{\s*(.*?)\s*}}/g, "$1") || "true";
+  return normalizeExpression(value.replace(/{{\s*(.*?)\s*}}/g, "$1")) || "true";
+}
+
+function templateCode(value: string) {
+  const pattern = /{{\s*(.*?)\s*}}/g;
+  const parts: string[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(value))) {
+    const text = value.slice(lastIndex, match.index);
+    if (text) parts.push(JSON.stringify(text));
+    if (match[1]) parts.push(`String(${normalizeExpression(match[1])} ?? "")`);
+    lastIndex = match.index + match[0].length;
+  }
+  if (!parts.length) return JSON.stringify(value);
+  const tail = value.slice(lastIndex);
+  if (tail) parts.push(JSON.stringify(tail));
+  return parts.join(" + ");
 }
 
 function camel(value: string) {
