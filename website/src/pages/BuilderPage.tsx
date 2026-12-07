@@ -396,6 +396,38 @@ function FlowEditor() {
   );
 }
 
+function findMergeNode(trueStart: string | undefined, falseStart: string | undefined, edges: Edge[]) {
+  if (!trueStart || !falseStart) return undefined;
+  const distances = (start: string) => {
+    const seen = new Map([[start, 0]]);
+    const queue = [start];
+    for (let index = 0; index < queue.length; index++) {
+      const id = queue[index];
+      for (const edge of edges.filter((item) => item.source === id)) {
+        if (!seen.has(edge.target)) {
+          seen.set(edge.target, (seen.get(id) ?? 0) + 1);
+          queue.push(edge.target);
+        }
+      }
+    }
+    return seen;
+  };
+  const trueDistances = distances(trueStart);
+  const falseDistances = distances(falseStart);
+  let merge: string | undefined;
+  let mergeDistance = Number.POSITIVE_INFINITY;
+  for (const [id, trueDistance] of trueDistances) {
+    const falseDistance = falseDistances.get(id);
+    if (falseDistance === undefined) continue;
+    const total = trueDistance + falseDistance;
+    if (total < mergeDistance) {
+      merge = id;
+      mergeDistance = total;
+    }
+  }
+  return merge;
+}
+
 function generateTypeScript(nodes: Node[], edges: Edge[]) {
   const triggers = nodes.filter((node) => ["slash-command", "button"].includes((node.data as any).nodeType));
   const startNode = triggers.find((node) => edges.some((edge) => edge.source === node.id)) ?? triggers.find((node) => (node.data as any).nodeType === "slash-command") ?? triggers.find((node) => (node.data as any).nodeType === "button");
@@ -405,10 +437,10 @@ function generateTypeScript(nodes: Node[], edges: Edge[]) {
   const body: string[] = [];
 
   const edgeFrom = (nodeId: string, handles: string[]) => edges.find((edge) => edge.source === nodeId && handles.includes(edge.sourceHandle ?? "next"));
-  const emitChain = (nodeId: string | undefined, depth: number, inherited: Set<string>) => {
+  const emitChain = (nodeId: string | undefined, depth: number, inherited: Set<string>, stopId?: string) => {
     const path = new Set(inherited);
     let current = nodes.find((node) => node.id === nodeId);
-    while (current && !path.has(current.id)) {
+    while (current && current.id !== stopId && !path.has(current.id)) {
       path.add(current.id);
       const type = (current.data as any).nodeType;
       const config = (current.data as any).config ?? {};
@@ -425,12 +457,15 @@ function generateTypeScript(nodes: Node[], edges: Edge[]) {
       if (type === "condition") {
         const trueEdge = edgeFrom(current.id, ["true"]);
         const falseEdge = edgeFrom(current.id, ["false"]);
+        const mergeId = findMergeNode(trueEdge?.target, falseEdge?.target, edges);
         body.push(`${pad}if (${expressionCode(config.expression || "true")}) {`);
-        emitChain(trueEdge?.target, depth + 1, path);
+        emitChain(trueEdge?.target, depth + 1, path, mergeId);
         body.push(`${pad}} else {`);
-        emitChain(falseEdge?.target, depth + 1, path);
+        emitChain(falseEdge?.target, depth + 1, path, mergeId);
         body.push(`${pad}}`);
-        return;
+        if (!mergeId) return;
+        current = nodes.find((node) => node.id === mergeId);
+        continue;
       }
       current = nodes.find((node) => node.id === edgeFrom(current!.id, ["next", ""])?.target);
     }
