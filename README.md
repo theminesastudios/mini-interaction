@@ -9,6 +9,7 @@
 | `mini-interactions` | Discord interactions, bot runtime, builders, REST, lobbies, identity profiles |
 | `mini-interactions/database` | Optional MongoDB-backed document storage |
 | `mini-interactions/oauth2` | Discord OAuth2 URLs, token exchange, refresh, revocation, typed scopes |
+| `mini-interactions/github` | GitHub OAuth, repository automation, webhook events, Projects v2, and Actions/CI-CD helpers |
 | `mini-interactions/webhooks` | Signature-verified Discord webhook event endpoints |
 | `mini-interactions/node` | Legacy Node/Vercel filesystem adapter (`MiniInteraction`) |
 
@@ -244,6 +245,116 @@ const authorization = await oauth.getAuthorizationInfo(tokens.access_token);
 
 The scope registry is typed and documented. Invalid combinations are rejected locally with machine-readable errors instead of failing after a user-facing redirect.
 
+## GitHub module
+
+GitHub OAuth and repository automation are included through the `github` subpath. The client is Fetch-only, so it works in Node, Bun, Vercel functions, and Cloudflare Workers:
+
+```ts
+import {
+  GitHubClient,
+  GitHubOAuthBuilder,
+  GitHubOAuthScope,
+} from "mini-interactions/github";
+
+const oauth = new GitHubOAuthBuilder({
+  clientId: process.env.GITHUB_CLIENT_ID!,
+  clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+  redirectUri: "https://example.com/github/callback",
+  scopes: [
+    GitHubOAuthScope.Repo,
+    GitHubOAuthScope.Workflow,
+    GitHubOAuthScope.Project,
+    GitHubOAuthScope.AdminRepoHook,
+  ],
+});
+
+const { url, state } = oauth.build();
+// Redirect the user to `url`; verify `state` in the callback before exchanging.
+const tokens = await oauth.exchangeCode(code);
+
+const github = new GitHubClient({ token: tokens.access_token });
+const issue = await github.createIssue("owner/repo", {
+  title: "Bug report",
+  body: "Reported from the app",
+  labels: ["bug"],
+});
+
+await github.createPullRequest("owner/repo", {
+  title: "Fix bug",
+  head: "fix/bug",
+  base: "main",
+  body: `Closes #${issue.number}`,
+});
+
+await github.dispatchWorkflow("owner/repo", "ci.yml", "main", {
+  environment: "staging",
+});
+```
+
+Issues and pull requests cover create/read/update/list/comment/merge operations. Milestones have full create/read/update/delete/list helpers, and issue listing can filter by milestone. Projects use GitHub Projects v2 GraphQL mutations, including project creation, updates, item insertion, and field-value updates. CI/CD helpers list workflows and runs, dispatch workflows, rerun or cancel runs, and inspect jobs. Repository helpers can inspect/update repository settings and create, update, delete, ping, or test webhook subscriptions.
+
+A Discord command can configure repository automation in one idempotent call:
+
+```ts
+import { createBot } from "mini-interactions";
+import { GitHubClient } from "mini-interactions/github";
+
+const bot = createBot();
+const github = new GitHubClient({ token: process.env.GITHUB_TOKEN! });
+
+bot.command("github-setup", async (interaction) => {
+  await github.ensureRepositoryWebhook("owner/repo", {
+    url: "https://example.com/api/github-webhooks",
+    events: ["push", "pull_request", "workflow_run", "milestone"],
+    secret: process.env.GITHUB_WEBHOOK_SECRET!,
+  });
+
+  return interaction.reply({ content: "GitHub automation is configured.", ephemeral: true });
+});
+```
+
+`ensureRepositoryWebhook` updates an existing webhook for the same URL instead of failing on repeated setup runs. For unrelated or not-yet-wrapped API operations, `github.request()` and `github.graphql()` remain typed escape hatches.
+
+### Inbound GitHub webhooks
+
+The smallest integration is a chainable endpoint. Handlers can use your existing Discord REST client, so a GitHub event can become a Discord message with only the business logic in the middle:
+
+```ts
+import { DiscordRestClient } from "mini-interactions";
+import { createGitHubWebhooks } from "mini-interactions/github";
+
+const discord = new DiscordRestClient({
+  token: process.env.DISCORD_BOT_TOKEN!,
+  applicationId: process.env.DISCORD_APPLICATION_ID!,
+});
+
+const githubEvents = createGitHubWebhooks({
+  secret: process.env.GITHUB_WEBHOOK_SECRET!,
+})
+  .onPush(async (push) => {
+    await discord.sendMessage({
+      channelId: process.env.DISCORD_GITHUB_CHANNEL_ID!,
+      content: `${push.repository?.full_name}: ${push.after.slice(0, 7)} pushed to ${push.ref}`,
+    });
+  })
+  .onPullRequest("opened", async (pr) => {
+    await discord.sendMessage({
+      channelId: process.env.DISCORD_GITHUB_CHANNEL_ID!,
+      content: `PR #${pr.number} opened: ${pr.pull_request.title}`,
+    });
+  })
+  .onWorkflowRun("completed", async (run) => {
+    await discord.sendMessage({
+      channelId: process.env.DISCORD_GITHUB_CHANNEL_ID!,
+      content: `CI ${run.workflow_run.conclusion}: ${run.workflow_run.name}`,
+    });
+  });
+
+export const POST = githubEvents.fetch;
+```
+
+Deliveries are HMAC-SHA256 verified before dispatch. First-class helpers cover push, issues, issue comments, milestones, pull requests, releases, check runs/suites, workflow jobs, and workflow runs; `.on(event, action?, handler)` covers every other GitHub event. Use `ctx.delivery` for idempotency because GitHub retries failed deliveries, and pass `waitUntil` when your platform supports background completion.
+
 ## Webhook events module
 
 ```ts
@@ -297,7 +408,8 @@ New projects should prefer `createBot` from `mini-interactions`.
 ```text
 mini-interactions            edge-safe interaction runtime + REST/builders
 mini-interactions/database   optional MongoDB persistence
-mini-interactions/oauth2     OAuth2 client and typed scope registry
+mini-interactions/oauth2     Discord OAuth2 client and typed scope registry
+mini-interactions/github     GitHub OAuth, automation, webhooks, Projects, Actions
 mini-interactions/webhooks   webhook event verification and routing
 mini-interactions/node       legacy Node/Vercel compatibility layer
 ```
@@ -309,6 +421,8 @@ The core package has no MongoDB, Node filesystem, or Vercel-specific runtime dep
 - Every interaction request is Ed25519-verified before dispatch.
 - Ping interactions are answered before application handlers run.
 - OAuth state must be validated by your callback flow; never exchange a code when the state cookie/query parameter is absent or mismatched.
+- GitHub tokens should use the narrowest scopes required; `repo`, `workflow`, and `project` are powerful scopes.
+- GitHub webhook handlers must use the `X-GitHub-Delivery` id for idempotency because GitHub retries non-2xx responses.
 - Bot tokens and client secrets belong in platform secrets, not in source control.
 
 ## License

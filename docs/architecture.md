@@ -5,6 +5,7 @@
 - `src` root → `mini-interactions`: edge-safe interaction runtime, `createBot`, router, interaction wrappers, command/message builders, REST client, lobbies, and identity profiles.
 - `src/database` → `mini-interactions/database`: optional MongoDB-backed document storage.
 - `src/oauth2` → `mini-interactions/oauth2`: OAuth2 URL builder, typed scopes, token flows, and structural token storage.
+- `src/github` → `mini-interactions/github`: GitHub OAuth flow helpers, signature-verified inbound webhook routing, and Fetch-only REST/GraphQL clients for issues, pull requests, Projects v2, and Actions/CI-CD.
 - `src/webhooks` → `mini-interactions/webhooks`: signed webhook event verification, typed routing, and Fetch endpoints.
 - `src/node` → `mini-interactions/node`: legacy Node/Vercel filesystem-discovery adapter.
 
