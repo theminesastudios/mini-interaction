@@ -3,6 +3,7 @@ import type {
 	GitHubCheckSuiteEvent,
 	GitHubIssueCommentEvent,
 	GitHubIssuesEvent,
+	GitHubMilestoneEvent,
 	GitHubPullRequestEvent,
 	GitHubPushEvent,
 	GitHubReleaseEvent,
@@ -100,6 +101,15 @@ export class GitHubWebhookRouter {
 		maybeHandler?: GitHubWebhookHandler<GitHubIssueCommentEvent>,
 	): this {
 		return this.registerKnown("issue_comment", actionOrHandler, maybeHandler);
+	}
+
+	onMilestone(handler: GitHubWebhookHandler<GitHubMilestoneEvent>): this;
+	onMilestone(action: string, handler: GitHubWebhookHandler<GitHubMilestoneEvent>): this;
+	onMilestone(
+		actionOrHandler: string | GitHubWebhookHandler<GitHubMilestoneEvent>,
+		maybeHandler?: GitHubWebhookHandler<GitHubMilestoneEvent>,
+	): this {
+		return this.registerKnown("milestone", actionOrHandler, maybeHandler);
 	}
 
 	onWorkflowRun(handler: GitHubWebhookHandler<GitHubWorkflowRunEvent>): this;

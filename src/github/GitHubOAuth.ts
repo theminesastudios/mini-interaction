@@ -10,6 +10,9 @@ export const GitHubOAuthScope = {
 	Workflow: "workflow",
 	WritePackages: "write:packages",
 	ReadOrg: "read:org",
+	ReadRepoHook: "read:repo_hook",
+	WriteRepoHook: "write:repo_hook",
+	AdminRepoHook: "admin:repo_hook",
 	Project: "project",
 } as const;
 

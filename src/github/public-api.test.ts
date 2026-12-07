@@ -22,6 +22,7 @@ test("the package barrel re-exports the GitHub surface", () => {
 	assert.equal(typeof createGitHubWebhooks, "function");
 	assert.equal(GitHubOAuthScope.Repo, "repo");
 	assert.equal(GitHubOAuthScope.Workflow, "workflow");
+	assert.equal(GitHubOAuthScope.AdminRepoHook, "admin:repo_hook");
 	assert.equal(GITHUB_AUTHORIZE_URL, "https://github.com/login/oauth/authorize");
 
 	const issue: CreateIssueOptions = { title: "Bug", labels: ["bug"] };

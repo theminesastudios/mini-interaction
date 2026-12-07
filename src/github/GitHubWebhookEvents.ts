@@ -1,5 +1,6 @@
 import type {
 	GitHubIssue,
+	GitHubMilestone,
 	GitHubPullRequest,
 	GitHubUser,
 	GitHubWorkflowRun,
@@ -117,6 +118,11 @@ export type GitHubCheckSuiteEvent = GitHubWebhookPayload & {
 	};
 };
 
+export type GitHubMilestoneEvent = GitHubWebhookPayload & {
+	action: string;
+	milestone: GitHubMilestone;
+};
+
 export type GitHubReleaseEvent = GitHubWebhookPayload & {
 	action: string;
 	release: {
@@ -135,6 +141,7 @@ export type GitHubWebhookEventMap = {
 	pull_request: GitHubPullRequestEvent;
 	issues: GitHubIssuesEvent;
 	issue_comment: GitHubIssueCommentEvent;
+	milestone: GitHubMilestoneEvent;
 	workflow_run: GitHubWorkflowRunEvent;
 	workflow_job: GitHubWorkflowJobEvent;
 	check_run: GitHubCheckRunEvent;

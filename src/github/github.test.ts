@@ -191,6 +191,91 @@ test("workflow helpers cover dispatch, listing, reruns, cancellation and jobs", 
 	assert.equal(calls[4].url, "https://api.github.com/repos/o/r/actions/runs/42/jobs");
 });
 
+test("milestone helpers use REST endpoints and API field names", async () => {
+	const { client, calls } = clientWithFetch([]);
+
+	await client.createMilestone("o/r", {
+		title: "v1.0",
+		description: "First stable release",
+		dueOn: "2026-01-01T00:00:00Z",
+	});
+	await client.listMilestones("o/r", { state: "open", sort: "due_on", direction: "asc" });
+	await client.updateMilestone("o/r", 3, { state: "closed" });
+	await client.deleteMilestone("o/r", 3);
+
+	assert.equal(calls[0].url, "https://api.github.com/repos/o/r/milestones");
+	assert.deepEqual(calls[0].body, {
+		title: "v1.0",
+		description: "First stable release",
+		due_on: "2026-01-01T00:00:00Z",
+	});
+	assert.equal(calls[1].url, "https://api.github.com/repos/o/r/milestones?state=open&sort=due_on&direction=asc");
+	assert.equal(calls[2].method, "PATCH");
+	assert.deepEqual(calls[2].body, { state: "closed" });
+	assert.equal(calls[3].method, "DELETE");
+});
+
+test("repository webhook helpers configure inbound event subscriptions", async () => {
+	const { client, calls } = clientWithFetch({});
+
+	await client.createRepositoryWebhook("o/r", {
+		url: "https://example.com/github",
+		events: ["push", "pull_request", "workflow_run", "milestone"],
+		secret: "secret",
+	});
+	await client.updateRepositoryWebhook("o/r", 9, { active: false });
+	await client.pingRepositoryWebhook("o/r", 9);
+	await client.testRepositoryWebhook("o/r", 9);
+
+	assert.equal(calls[0].url, "https://api.github.com/repos/o/r/hooks");
+	assert.deepEqual(calls[0].body, {
+		name: "web",
+		active: true,
+		events: ["push", "pull_request", "workflow_run", "milestone"],
+		config: {
+			url: "https://example.com/github",
+			content_type: "json",
+			secret: "secret",
+			insecure_ssl: "0",
+		},
+	});
+	assert.deepEqual(calls[1].body, {
+		name: "web",
+		active: false,
+	});
+	assert.equal(calls[2].url, "https://api.github.com/repos/o/r/hooks/9/pings");
+	assert.equal(calls[3].url, "https://api.github.com/repos/o/r/hooks/9/tests");
+});
+
+test("ensureRepositoryWebhook creates missing hooks and updates matching ones", async () => {
+	const calls: Captured[] = [];
+	let hooks: unknown[] = [];
+	const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+		calls.push({
+			url: String(url),
+			method: init?.method ?? "GET",
+			body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+		});
+		const isList = (init?.method ?? "GET") === "GET";
+		return new Response(JSON.stringify(isList ? hooks : { id: 9 }), { status: 200 });
+	}) as typeof fetch;
+	const client = new GitHubClient({ token: "token", fetch: fetchImpl });
+	const options = {
+		url: "https://example.com/github",
+		events: ["push"],
+		secret: "secret",
+	};
+
+	await client.ensureRepositoryWebhook("o/r", options);
+	assert.equal(calls[1]?.method, "POST");
+
+	calls.length = 0;
+	hooks = [{ id: 9, name: "web", config: { url: options.url } }];
+	await client.ensureRepositoryWebhook("o/r", options);
+	assert.equal(calls[1]?.method, "PATCH");
+	assert.equal(calls[1]?.url, "https://api.github.com/repos/o/r/hooks/9");
+});
+
 test("Projects v2 helpers use GraphQL mutations", async () => {
 	const { client, calls } = clientWithFetch({
 		data: {

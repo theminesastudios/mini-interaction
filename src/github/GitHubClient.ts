@@ -29,6 +29,34 @@ export type GitHubUser = {
 	type: string;
 };
 
+export type GitHubRepository = {
+	id: number;
+	node_id: string;
+	name: string;
+	full_name: string;
+	private: boolean;
+	html_url: string;
+	description: string | null;
+	default_branch: string;
+	owner?: GitHubUser;
+};
+
+export type GitHubRepositoryWebhook = {
+	id: number;
+	type: string;
+	name: string;
+	active: boolean;
+	events: string[];
+	url: string;
+	ping_url: string;
+	test_url: string;
+	config: {
+		url?: string;
+		content_type?: "json" | "form";
+		insecure_ssl?: string;
+	};
+};
+
 export type GitHubIssue = {
 	id: number;
 	number: number;
@@ -39,13 +67,14 @@ export type GitHubIssue = {
 	user?: GitHubUser;
 	labels: Array<{ name: string; color: string; description?: string | null }>;
 	assignees: GitHubUser[];
+	milestone?: GitHubMilestone | null;
 	pull_request?: unknown;
 };
 
 export type GitHubPullRequest = GitHubIssue & {
 	head: { ref: string; sha: string };
 	base: { ref: string; sha: string };
-	merged: boolean;
+	merged?: boolean;
 	mergeable?: boolean | null;
 	draft?: boolean;
 };
@@ -57,6 +86,21 @@ export type GitHubComment = {
 	html_url: string;
 	created_at: string;
 	updated_at: string;
+};
+
+export type GitHubMilestone = {
+	id: number;
+	node_id: string;
+	number: number;
+	title: string;
+	description: string | null;
+	state: "open" | "closed";
+	html_url: string;
+	due_on: string | null;
+	created_at: string;
+	updated_at: string;
+	closed_at: string | null;
+	creator?: GitHubUser;
 };
 
 export type GitHubWorkflow = {
@@ -118,6 +162,25 @@ export type ListIssuesOptions = {
 	state?: "open" | "closed" | "all";
 	labels?: string[];
 	assignee?: string;
+	milestone?: number | "*" | "none";
+	perPage?: number;
+	page?: number;
+};
+
+export type CreateMilestoneOptions = {
+	title: string;
+	state?: "open" | "closed";
+	description?: string | null;
+	/** ISO8601 timestamp, usually midnight UTC: `YYYY-MM-DDT00:00:00Z`; null clears the date. */
+	dueOn?: string | null;
+};
+
+export type UpdateMilestoneOptions = Partial<CreateMilestoneOptions>;
+
+export type ListMilestonesOptions = {
+	state?: "open" | "closed" | "all";
+	sort?: "due_on" | "completeness";
+	direction?: "asc" | "desc";
 	perPage?: number;
 	page?: number;
 };
@@ -150,6 +213,29 @@ export type ListPullRequestsOptions = {
 	perPage?: number;
 	page?: number;
 };
+
+export type UpdateRepositoryOptions = {
+	name?: string;
+	description?: string | null;
+	homepage?: string | null;
+	private?: boolean;
+	hasIssues?: boolean;
+	hasProjects?: boolean;
+	hasWiki?: boolean;
+	defaultBranch?: string;
+	archived?: boolean;
+};
+
+export type CreateRepositoryWebhookOptions = {
+	url: string;
+	events: string[];
+	secret?: string;
+	contentType?: "json" | "form";
+	active?: boolean;
+	insecureSsl?: boolean;
+};
+
+export type UpdateRepositoryWebhookOptions = Partial<CreateRepositoryWebhookOptions>;
 
 export type ListWorkflowRunsOptions = {
 	workflowId?: number | string;
@@ -240,6 +326,86 @@ export class GitHubClient {
 		return this.request<GitHubUser>("/user");
 	}
 
+	// Repositories and repository webhook configuration
+
+	getRepository(repo: RepositoryRef): Promise<GitHubRepository> {
+		return this.request<GitHubRepository>(repositoryPath(repo));
+	}
+
+	updateRepository(repo: RepositoryRef, options: UpdateRepositoryOptions): Promise<GitHubRepository> {
+		return this.request<GitHubRepository>(repositoryPath(repo), {
+			method: "PATCH",
+			body: {
+				name: options.name,
+				description: options.description,
+				homepage: options.homepage,
+				private: options.private,
+				has_issues: options.hasIssues,
+				has_projects: options.hasProjects,
+				has_wiki: options.hasWiki,
+				default_branch: options.defaultBranch,
+				archived: options.archived,
+			},
+		});
+	}
+
+	createRepositoryWebhook(
+		repo: RepositoryRef,
+		options: CreateRepositoryWebhookOptions,
+	): Promise<GitHubRepositoryWebhook> {
+		return this.request<GitHubRepositoryWebhook>(`${repositoryPath(repo)}/hooks`, {
+			body: repositoryWebhookBody({
+				active: true,
+				contentType: "json",
+				insecureSsl: false,
+				...options,
+			}),
+		});
+	}
+
+	/** Creates or updates the webhook for the same URL, making Discord setup commands safely rerunnable. */
+	async ensureRepositoryWebhook(
+		repo: RepositoryRef,
+		options: CreateRepositoryWebhookOptions,
+	): Promise<GitHubRepositoryWebhook> {
+		const existing = (await this.listRepositoryWebhooks(repo)).find(
+			(hook) => hook.name === "web" && hook.config?.url === options.url,
+		);
+		if (existing) return this.updateRepositoryWebhook(repo, existing.id, options);
+		return this.createRepositoryWebhook(repo, options);
+	}
+
+	getRepositoryWebhook(repo: RepositoryRef, hookId: number): Promise<GitHubRepositoryWebhook> {
+		return this.request<GitHubRepositoryWebhook>(`${repositoryPath(repo)}/hooks/${hookId}`);
+	}
+
+	listRepositoryWebhooks(repo: RepositoryRef): Promise<GitHubRepositoryWebhook[]> {
+		return this.request<GitHubRepositoryWebhook[]>(`${repositoryPath(repo)}/hooks`);
+	}
+
+	updateRepositoryWebhook(
+		repo: RepositoryRef,
+		hookId: number,
+		options: UpdateRepositoryWebhookOptions,
+	): Promise<GitHubRepositoryWebhook> {
+		return this.request<GitHubRepositoryWebhook>(`${repositoryPath(repo)}/hooks/${hookId}`, {
+			method: "PATCH",
+			body: repositoryWebhookBody(options),
+		});
+	}
+
+	async deleteRepositoryWebhook(repo: RepositoryRef, hookId: number): Promise<void> {
+		await this.request(`${repositoryPath(repo)}/hooks/${hookId}`, { method: "DELETE" });
+	}
+
+	async pingRepositoryWebhook(repo: RepositoryRef, hookId: number): Promise<void> {
+		await this.request(`${repositoryPath(repo)}/hooks/${hookId}/pings`, { body: {} });
+	}
+
+	async testRepositoryWebhook(repo: RepositoryRef, hookId: number): Promise<void> {
+		await this.request(`${repositoryPath(repo)}/hooks/${hookId}/tests`, { body: {} });
+	}
+
 	// Issues
 
 	createIssue(repo: RepositoryRef, options: CreateIssueOptions): Promise<GitHubIssue> {
@@ -263,6 +429,7 @@ export class GitHubClient {
 				state: options.state,
 				labels: options.labels?.join(","),
 				assignee: options.assignee,
+				milestone: options.milestone,
 				per_page: options.perPage,
 				page: options.page,
 			})}`,
@@ -279,6 +446,45 @@ export class GitHubClient {
 
 	listIssueComments(repo: RepositoryRef, issueNumber: number): Promise<GitHubComment[]> {
 		return this.request<GitHubComment[]>(`${repositoryPath(repo)}/issues/${issueNumber}/comments`);
+	}
+
+	// Milestones
+
+	createMilestone(repo: RepositoryRef, options: CreateMilestoneOptions): Promise<GitHubMilestone> {
+		return this.request<GitHubMilestone>(`${repositoryPath(repo)}/milestones`, {
+			body: milestoneBody(options),
+		});
+	}
+
+	getMilestone(repo: RepositoryRef, milestoneNumber: number): Promise<GitHubMilestone> {
+		return this.request<GitHubMilestone>(`${repositoryPath(repo)}/milestones/${milestoneNumber}`);
+	}
+
+	updateMilestone(
+		repo: RepositoryRef,
+		milestoneNumber: number,
+		options: UpdateMilestoneOptions,
+	): Promise<GitHubMilestone> {
+		return this.request<GitHubMilestone>(`${repositoryPath(repo)}/milestones/${milestoneNumber}`, {
+			method: "PATCH",
+			body: milestoneBody(options),
+		});
+	}
+
+	listMilestones(repo: RepositoryRef, options: ListMilestonesOptions = {}): Promise<GitHubMilestone[]> {
+		return this.request<GitHubMilestone[]>(
+			`${repositoryPath(repo)}/milestones${queryString({
+				state: options.state,
+				sort: options.sort,
+				direction: options.direction,
+				per_page: options.perPage,
+				page: options.page,
+			})}`,
+		);
+	}
+
+	async deleteMilestone(repo: RepositoryRef, milestoneNumber: number): Promise<void> {
+		await this.request(`${repositoryPath(repo)}/milestones/${milestoneNumber}`, { method: "DELETE" });
 	}
 
 	// Pull requests
@@ -529,6 +735,32 @@ function parseRepository(repo: string): { owner: string; name: string } {
 		throw new TypeError(`[GitHubClient] repository must use owner/repo form; got ${repo}`);
 	}
 	return { owner, name };
+}
+
+function repositoryWebhookBody(
+	options: CreateRepositoryWebhookOptions | UpdateRepositoryWebhookOptions,
+): Record<string, unknown> {
+	const config = {
+		url: options.url,
+		content_type: options.contentType ?? (options.url ? "json" : undefined),
+		secret: options.secret,
+		insecure_ssl: options.insecureSsl === undefined ? undefined : options.insecureSsl ? "1" : "0",
+	};
+	return {
+		name: "web",
+		active: options.active,
+		events: options.events,
+		...(Object.values(config).some((value) => value !== undefined) ? { config } : {}),
+	};
+}
+
+function milestoneBody(options: CreateMilestoneOptions | UpdateMilestoneOptions): Record<string, string | null | undefined> {
+	return {
+		title: options.title,
+		state: options.state,
+		description: options.description,
+		due_on: options.dueOn,
+	};
 }
 
 function queryString(values: Record<string, string | number | undefined>): string {

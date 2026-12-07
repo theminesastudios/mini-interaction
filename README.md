@@ -260,7 +260,12 @@ const oauth = new GitHubOAuthBuilder({
   clientId: process.env.GITHUB_CLIENT_ID!,
   clientSecret: process.env.GITHUB_CLIENT_SECRET!,
   redirectUri: "https://example.com/github/callback",
-  scopes: [GitHubOAuthScope.Repo, GitHubOAuthScope.Workflow, GitHubOAuthScope.Project],
+  scopes: [
+    GitHubOAuthScope.Repo,
+    GitHubOAuthScope.Workflow,
+    GitHubOAuthScope.Project,
+    GitHubOAuthScope.AdminRepoHook,
+  ],
 });
 
 const { url, state } = oauth.build();
@@ -286,7 +291,29 @@ await github.dispatchWorkflow("owner/repo", "ci.yml", "main", {
 });
 ```
 
-Issues and pull requests cover create/read/update/list/comment/merge operations. Projects use GitHub Projects v2 GraphQL mutations, including project creation, updates, item insertion, and field-value updates. CI/CD helpers list workflows and runs, dispatch workflows, rerun or cancel runs, and inspect jobs.
+Issues and pull requests cover create/read/update/list/comment/merge operations. Milestones have full create/read/update/delete/list helpers, and issue listing can filter by milestone. Projects use GitHub Projects v2 GraphQL mutations, including project creation, updates, item insertion, and field-value updates. CI/CD helpers list workflows and runs, dispatch workflows, rerun or cancel runs, and inspect jobs. Repository helpers can inspect/update repository settings and create, update, delete, ping, or test webhook subscriptions.
+
+A Discord command can configure repository automation in one idempotent call:
+
+```ts
+import { createBot } from "mini-interactions";
+import { GitHubClient } from "mini-interactions/github";
+
+const bot = createBot();
+const github = new GitHubClient({ token: process.env.GITHUB_TOKEN! });
+
+bot.command("github-setup", async (interaction) => {
+  await github.ensureRepositoryWebhook("owner/repo", {
+    url: "https://example.com/api/github-webhooks",
+    events: ["push", "pull_request", "workflow_run", "milestone"],
+    secret: process.env.GITHUB_WEBHOOK_SECRET!,
+  });
+
+  return interaction.reply({ content: "GitHub automation is configured.", ephemeral: true });
+});
+```
+
+`ensureRepositoryWebhook` updates an existing webhook for the same URL instead of failing on repeated setup runs. For unrelated or not-yet-wrapped API operations, `github.request()` and `github.graphql()` remain typed escape hatches.
 
 ### Inbound GitHub webhooks
 
@@ -326,7 +353,7 @@ const githubEvents = createGitHubWebhooks({
 export const POST = githubEvents.fetch;
 ```
 
-Deliveries are HMAC-SHA256 verified before dispatch. First-class helpers cover push, issues, issue comments, pull requests, releases, check runs/suites, workflow jobs, and workflow runs; `.on(event, action?, handler)` covers every other GitHub event. Use `ctx.delivery` for idempotency because GitHub retries failed deliveries, and pass `waitUntil` when your platform supports background completion.
+Deliveries are HMAC-SHA256 verified before dispatch. First-class helpers cover push, issues, issue comments, milestones, pull requests, releases, check runs/suites, workflow jobs, and workflow runs; `.on(event, action?, handler)` covers every other GitHub event. Use `ctx.delivery` for idempotency because GitHub retries failed deliveries, and pass `waitUntil` when your platform supports background completion.
 
 ## Webhook events module
 

@@ -92,6 +92,22 @@ test("workflow run completion is a first-class minimal-code handler", async () =
 	assert.deepEqual(conclusions, ["success"]);
 });
 
+test("milestone events have typed action helpers", async () => {
+	const titles: string[] = [];
+	const github = createGitHubWebhooks({ secret: SECRET })
+		.onMilestone("closed", (payload) => {
+			titles.push(payload.milestone.title);
+		});
+
+	const response = await github.fetch(await webhookRequest("milestone", {
+		action: "closed",
+		milestone: { title: "v1.0" },
+	}));
+
+	assert.equal(response.status, 204);
+	assert.deepEqual(titles, ["v1.0"]);
+});
+
 test("bad signatures are rejected before handlers run", async () => {
 	let dispatched = false;
 	const github = createGitHubWebhooks({ secret: SECRET }).onPush(() => {
