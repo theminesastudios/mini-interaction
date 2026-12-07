@@ -436,10 +436,11 @@ function generateTypeScript(nodes: Node[], edges: Edge[]) {
   };
   emitChain(edgeFrom(startNode.id, ["next", ""])?.target, 1, new Set([startNode.id]));
   if (!body.some((line) => line.includes("return interaction.reply"))) body.push('    return interaction.reply({ content: "Configure this generated flow before production use." });');
+  const messageFlagsImport = body.some((line) => line.includes("MessageFlags.")) ? ", MessageFlags" : "";
 
   if (startType === "button") {
     return [
-      'import { component, MessageFlags } from "mini-interactions";',
+      `import { component${messageFlagsImport} } from "mini-interactions";`,
       "",
       "export const generatedButton = component(",
       `  ${JSON.stringify(trigger.customId || "generated_button")},`,
@@ -451,7 +452,7 @@ function generateTypeScript(nodes: Node[], edges: Edge[]) {
   }
 
   return [
-    'import { command, CommandBuilder, MessageFlags } from "mini-interactions";',
+    `import { command, CommandBuilder${messageFlagsImport} } from "mini-interactions";`,
     "",
     `export const ${camel(trigger.name || "generated")}Command = command(`,
     "  new CommandBuilder()",
