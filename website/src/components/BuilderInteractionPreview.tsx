@@ -25,6 +25,15 @@ function text(value: unknown, fallback: string) {
   return result || fallback;
 }
 
+function commandOptions(value: unknown) {
+  try {
+    const parsed = JSON.parse(String(value ?? ""));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function Shell({ children, label }: { children: ReactNode; label: string }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-[#303542] bg-[#0e1118] shadow-[0_16px_50px_rgba(0,0,0,0.24)]">
@@ -72,16 +81,21 @@ function ModalMock({ title, label, customId }: { title: string; label: string; c
 export default function BuilderInteractionPreview({ nodeType, title, config = {} }: PreviewProps) {
   if (nodeType === "slash-command") {
     const name = text(config.name, "hello");
+    const options = commandOptions(config.options);
+    const optionNames = options.map((option) => option?.name).filter(Boolean).slice(0, 4).join(" ");
     return (
       <Shell label="slash command">
         <div className="flex gap-2.5">
-          <div className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#737dff] to-[#3038a8] text-[11px] font-bold text-white">N</div>
+          <img src="/assets/team/avatar-neo.svg" alt="" className="size-8 shrink-0 rounded-full object-cover ring-1 ring-white/12" />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-white">neo</div>
             <div className="mt-1 flex max-w-full items-center gap-1.5 rounded-lg border border-[#5865f2]/30 bg-[#5865f2]/12 px-2 py-1.5 font-mono text-[10px] text-[#c7cdff]">
-              <Slash className="size-3 shrink-0" /><span className="min-w-0 truncate">/{name}</span>
+              <Slash className="size-3 shrink-0" /><span className="min-w-0 truncate">/{name}{optionNames ? ` ${optionNames}` : ""}</span>
             </div>
-            <p className="mt-1 truncate text-[10px] text-white/38">{text(config.description, "Say hello")}</p>
+            <div className="mt-1 flex items-center gap-1 overflow-hidden">
+              <p className="min-w-0 truncate text-[10px] text-white/38">{text(config.description, "Say hello")}</p>
+              {options.length > 0 && <span className="shrink-0 rounded-full bg-white/7 px-1.5 py-px text-[8px] font-semibold text-white/34">{options.length} option{options.length === 1 ? "" : "s"}</span>}
+            </div>
           </div>
         </div>
       </Shell>

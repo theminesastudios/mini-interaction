@@ -58,7 +58,7 @@ const STORAGE_KEY = "mini-interactions-flow-v2";
 const LEGACY_STORAGE_KEY = "mini-interactions-flow-v1";
 
 type FieldType = "text" | "textarea" | "select";
-type Field = { key: string; label: string; type: FieldType; placeholder?: string; options?: { value: string; label: string }[]; help?: string };
+type Field = { key: string; label: string; type: FieldType; placeholder?: string; options?: { value: string; label: string }[]; help?: string; advanced?: boolean };
 type Definition = { group: string; category: string; title: string; description: string; inputs: string[]; outputs: string[]; fields: Field[]; defaults: Record<string, string> };
 
 const definitions: Record<string, Definition> = {
@@ -67,8 +67,22 @@ const definitions: Record<string, Definition> = {
     fields: [
       { key: "name", label: "Command name", type: "text", placeholder: "hello" },
       { key: "description", label: "Description", type: "text", placeholder: "Say hello" },
+      {
+        key: "options",
+        label: "Options JSON",
+        type: "textarea",
+        placeholder: '[{"type":"string","name":"text","description":"Text to echo","required":true}]',
+        help: "Array of string, number, attachment, user, role, mentionable, channel, subcommand, or subcommand_group options. Nested options, choices, autocomplete, min/max values, and channelTypes are supported.",
+      },
+      { key: "defaultMemberPermissions", label: "Default member permissions", type: "text", placeholder: "8", help: "Optional permission bitfield string, or null.", advanced: true },
+      { key: "dmPermission", label: "DM permission", type: "select", options: [{ value: "default", label: "Default" }, { value: "true", label: "Allowed" }, { value: "false", label: "Disabled" }], advanced: true },
+      { key: "nsfw", label: "NSFW", type: "select", options: [{ value: "default", label: "Default" }, { value: "true", label: "True" }, { value: "false", label: "False" }], advanced: true },
+      { key: "contexts", label: "Contexts", type: "text", placeholder: "guild,bot,dm", help: "Comma-separated command contexts.", advanced: true },
+      { key: "integrationTypes", label: "Integration types", type: "text", placeholder: "guild,user", help: "Comma-separated install types.", advanced: true },
+      { key: "nameLocalizations", label: "Name localizations JSON", type: "textarea", placeholder: '{"tr":"merhaba"}', advanced: true },
+      { key: "descriptionLocalizations", label: "Description localizations JSON", type: "textarea", placeholder: '{"tr":"Merhaba de"}', advanced: true },
     ],
-    defaults: { name: "hello", description: "Say hello" },
+    defaults: { name: "hello", description: "Say hello", options: "", defaultMemberPermissions: "", dmPermission: "default", nsfw: "default", contexts: "", integrationTypes: "", nameLocalizations: "", descriptionLocalizations: "" },
   },
   button: {
     group: "Triggers", category: "trigger", title: "Button", description: "Starts when a message button is pressed.", inputs: [], outputs: ["next"],
@@ -329,6 +343,47 @@ function FlowEditor() {
     return [...result.entries()];
   }, [libraryQuery]);
 
+  function renderField(field: Field) {
+    const value = String((selectedNode?.data as any)?.config?.[field.key] ?? "");
+    return (
+      <div key={field.key} className="grid gap-2">
+        <Label htmlFor={`field-${field.key}`}>{field.label}</Label>
+        {field.type === "textarea" ? <Textarea id={`field-${field.key}`} value={value} placeholder={field.placeholder} onChange={(event) => updateSelected(field.key, event.target.value)} className="min-h-24" /> : field.type === "select" ? (
+          <Select value={value} onValueChange={(next) => updateSelected(field.key, next)}>
+            <SelectTrigger id={`field-${field.key}`}><SelectValue /></SelectTrigger>
+            <SelectContent>{field.options?.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+          </Select>
+        ) : <Input id={`field-${field.key}`} value={value} placeholder={field.placeholder} onChange={(event) => updateSelected(field.key, event.target.value)} />}
+        {field.help && <p className="text-xs leading-relaxed text-muted-foreground">{field.help}</p>}
+      </div>
+    );
+  }
+
+  function addOptionTemplate(type: string) {
+    if (!selectedNode) return;
+    const currentValue = String((selectedNode.data as any).config?.options ?? "");
+    const parsed = parseJsonValue(currentValue);
+    if (currentValue.trim() && !Array.isArray(parsed)) {
+      toast.error("Fix Options JSON before adding another option");
+      return;
+    }
+    const templates: Record<string, CommandOptionConfig> = {
+      string: { type: "string", name: "text", description: "Text input", required: true },
+      number: { type: "number", name: "count", description: "Number input", minValue: 0 },
+      attachment: { type: "attachment", name: "file", description: "File input", required: true },
+      user: { type: "user", name: "member", description: "Member input", required: true },
+      role: { type: "role", name: "role", description: "Role input", required: true },
+      mentionable: { type: "mentionable", name: "target", description: "Mentionable input", required: true },
+      channel: { type: "channel", name: "channel", description: "Channel input", channelTypes: ["guild_text"] },
+      subcommand: { type: "subcommand", name: "action", description: "Run an action", options: [{ type: "string", name: "value", description: "Action value", required: true }] },
+      subcommand_group: { type: "subcommand_group", name: "admin", description: "Admin commands", options: [{ type: "subcommand", name: "action", description: "Run an admin action", options: [{ type: "user", name: "member", description: "Target member", required: true }] }] },
+    };
+    const template = templates[type];
+    if (!template) return;
+    const existing = Array.isArray(parsed) ? parsed : [];
+    updateSelected("options", JSON.stringify([...existing, template], null, 2));
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-background lg:h-screen lg:overflow-hidden">
       <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar px-4 py-2">
@@ -419,21 +474,25 @@ function FlowEditor() {
                   title={selectedDefinition.title}
                   config={(selectedNode.data as any).config}
                 />
-                {selectedDefinition.fields.map((field) => {
-                  const value = String((selectedNode.data as any).config?.[field.key] ?? "");
-                  return (
-                    <div key={field.key} className="grid gap-2">
-                      <Label htmlFor={`field-${field.key}`}>{field.label}</Label>
-                      {field.type === "textarea" ? <Textarea id={`field-${field.key}`} value={value} placeholder={field.placeholder} onChange={(event) => updateSelected(field.key, event.target.value)} className="min-h-24" /> : field.type === "select" ? (
-                        <Select value={value} onValueChange={(next) => updateSelected(field.key, next)}>
-                          <SelectTrigger id={`field-${field.key}`}><SelectValue /></SelectTrigger>
-                          <SelectContent>{field.options?.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
-                        </Select>
-                      ) : <Input id={`field-${field.key}`} value={value} placeholder={field.placeholder} onChange={(event) => updateSelected(field.key, event.target.value)} />}
-                      {field.help && <p className="text-xs leading-relaxed text-muted-foreground">{field.help}</p>}
+                {selectedDefinition.fields.filter((field) => !field.advanced).map(renderField)}
+                {(selectedNode.data as any).nodeType === "slash-command" && (
+                  <div className="grid gap-2">
+                    <Label>Add option template</Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {["string", "number", "attachment", "user", "role", "mentionable", "channel", "subcommand", "subcommand_group"].map((type) => (
+                        <button key={type} type="button" onClick={() => addOptionTemplate(type)} className="rounded-full border border-border bg-card px-2 py-1 text-[10px] font-medium text-muted-foreground transition hover:border-[#5865f2]/50 hover:bg-[#5865f2]/10 hover:text-foreground">
+                          {type.replace("_", " ")}
+                        </button>
+                      ))}
                     </div>
-                  );
-                })}
+                  </div>
+                )}
+                {selectedDefinition.fields.some((field) => field.advanced) && (
+                  <details className="rounded-xl border border-border bg-card/60 px-3 py-2.5">
+                    <summary className="cursor-pointer text-xs font-semibold text-foreground">Advanced command settings</summary>
+                    <div className="mt-4 grid gap-4">{selectedDefinition.fields.filter((field) => field.advanced).map(renderField)}</div>
+                  </details>
+                )}
                 <Button variant="destructive" onClick={deleteSelected}><Trash2 /> Delete node</Button>
               </div>
             ) : (
@@ -451,6 +510,175 @@ function FlowEditor() {
       </div>
     </div>
   );
+}
+
+type CommandOptionConfig = {
+  type?: string;
+  name?: string;
+  description?: string;
+  required?: boolean;
+  autocomplete?: boolean;
+  choices?: { name: string; value: string | number }[];
+  minLength?: number;
+  maxLength?: number;
+  minValue?: number;
+  maxValue?: number;
+  channelTypes?: (string | number)[];
+  options?: CommandOptionConfig[];
+  nameLocalizations?: Record<string, string> | null;
+  descriptionLocalizations?: Record<string, string> | null;
+};
+
+function parseJsonValue(value: unknown) {
+  const source = String(value ?? "").trim();
+  if (!source) return undefined;
+  try {
+    return JSON.parse(source);
+  } catch {
+    return undefined;
+  }
+}
+
+function parseJsonArray(value: unknown): CommandOptionConfig[] {
+  const parsed = parseJsonValue(value);
+  return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item === "object" && !Array.isArray(item)) : [];
+}
+
+function jsonObjectCode(value: unknown) {
+  if (value === null) return "null";
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return Object.keys(value).length ? JSON.stringify(value) : "";
+  }
+  const parsed = parseJsonValue(value);
+  if (parsed === null) return "null";
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Object.keys(parsed).length) return "";
+  return JSON.stringify(parsed);
+}
+
+function commaList(value: unknown) {
+  return String(value ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+function booleanMethod(lines: string[], method: string, value: unknown) {
+  if (value === "true" || value === "false") lines.push(`    .${method}(${value})`);
+}
+
+function enumList(lines: string[], method: string, value: unknown, enumName: string, entries: Record<string, string>) {
+  const items = commaList(value).map((item) => entries[item.toLowerCase()]).filter(Boolean);
+  if (items.length) lines.push(`    .${method}([${items.map((item) => `${enumName}.${item}`).join(", ")}])`);
+}
+
+const commandOptionMethods: Record<string, string> = {
+  string: "addStringOption",
+  number: "addNumberOption",
+  attachment: "addAttachmentOption",
+  user: "addUserOption",
+  role: "addRoleOption",
+  mentionable: "addMentionableOption",
+  channel: "addChannelOption",
+  subcommand: "addSubcommand",
+  subcommand_group: "addSubcommandGroup",
+};
+
+const channelTypes: Record<string, string> = {
+  guildtext: "GuildText",
+  text: "GuildText",
+  dm: "DM",
+  guildvoice: "GuildVoice",
+  voice: "GuildVoice",
+  groupdm: "GroupDM",
+  guildcategory: "GuildCategory",
+  category: "GuildCategory",
+  guildannouncement: "GuildAnnouncement",
+  announcement: "GuildAnnouncement",
+  announcementthread: "AnnouncementThread",
+  publicthread: "PublicThread",
+  privatethread: "PrivateThread",
+  guildstagevoice: "GuildStageVoice",
+  stage: "GuildStageVoice",
+  guilddirectory: "GuildDirectory",
+  directory: "GuildDirectory",
+  guildforum: "GuildForum",
+  forum: "GuildForum",
+  guildmedia: "GuildMedia",
+  media: "GuildMedia",
+};
+
+function normalizedKey(value: unknown) {
+  return String(value ?? "").replace(/[\s_-]+/g, "").toLowerCase();
+}
+
+function channelTypeCode(value: unknown) {
+  const name = channelTypes[normalizedKey(value)];
+  return name ? `ChannelType.${name}` : "";
+}
+
+function optionChainLines(option: CommandOptionConfig, parameter: string, pad: string, type: string) {
+  const lines = [`${pad}${parameter}.setName(${JSON.stringify(option.name)})`];
+  const chainPad = `${pad}  `;
+  const nameLocalizations = jsonObjectCode(option.nameLocalizations);
+  const descriptionLocalizations = jsonObjectCode(option.descriptionLocalizations);
+  if (nameLocalizations) lines.push(`${chainPad}.setNameLocalizations(${nameLocalizations})`);
+  lines.push(`${chainPad}.setDescription(${JSON.stringify(option.description)})`);
+  if (descriptionLocalizations) lines.push(`${chainPad}.setDescriptionLocalizations(${descriptionLocalizations})`);
+  if (type !== "subcommand" && type !== "subcommand_group" && option.required === true) lines.push(`${chainPad}.setRequired(true)`);
+  if ((type === "string" || type === "number") && Array.isArray(option.choices) && option.choices.length) {
+    lines.push(`${chainPad}.setChoices(`);
+    for (const choice of option.choices.filter((item) => item && typeof item === "object").slice(0, 25)) {
+      const rawValue = type === "number" && typeof choice.value === "string" ? Number(choice.value) : choice.value;
+      lines.push(`${chainPad}  { name: ${JSON.stringify(choice.name)}, value: ${JSON.stringify(Number.isNaN(rawValue) ? 0 : rawValue)} },`);
+    }
+    lines.push(`${chainPad})`);
+  }
+  if ((type === "string" || type === "number") && option.autocomplete === true) lines.push(`${chainPad}.setAutocomplete(true)`);
+  if (type === "string" && typeof option.minLength === "number") lines.push(`${chainPad}.setMinLength(${option.minLength})`);
+  if (type === "string" && typeof option.maxLength === "number") lines.push(`${chainPad}.setMaxLength(${option.maxLength})`);
+  if (type === "number" && typeof option.minValue === "number") lines.push(`${chainPad}.setMinValue(${option.minValue})`);
+  if (type === "number" && typeof option.maxValue === "number") lines.push(`${chainPad}.setMaxValue(${option.maxValue})`);
+  if (type === "channel" && Array.isArray(option.channelTypes)) {
+    const types = option.channelTypes.map(channelTypeCode).filter(Boolean);
+    if (types.length) lines.push(`${chainPad}.addChannelTypes(${types.join(", ")})`);
+  }
+  for (const child of Array.isArray(option.options) ? option.options.filter((item) => item && typeof item === "object").slice(0, 25) : []) {
+    const childType = String(child.type ?? "string").toLowerCase().replace(/-/g, "_");
+    if (type === "subcommand" && (childType === "subcommand" || childType === "subcommand_group")) continue;
+    if (type === "subcommand_group" && childType !== "subcommand") continue;
+    lines.push(...commandOptionLines(child, chainPad));
+  }
+  return lines;
+}
+
+function commandOptionLines(option: CommandOptionConfig, pad: string): string[] {
+  const type = String(option.type ?? "string").toLowerCase().replace(/-/g, "_");
+  const method = commandOptionMethods[type];
+  if (!method || !option.name || !option.description) return [];
+  const parameter = type === "subcommand" ? "subcommand" : type === "subcommand_group" ? "group" : "option";
+  const body = optionChainLines(option, parameter, `${pad}  `, type);
+  body[body.length - 1] += ",";
+  return [`${pad}.${method}((${parameter}) =>`, ...body, `${pad})`];
+}
+
+function commandBuilderLines(trigger: Record<string, any>) {
+  const lines = [
+    "  new CommandBuilder()",
+    `    .setName(${JSON.stringify(trigger.name || "generated")})`,
+  ];
+  const nameLocalizations = jsonObjectCode(trigger.nameLocalizations);
+  const descriptionLocalizations = jsonObjectCode(trigger.descriptionLocalizations);
+  if (nameLocalizations) lines.push(`    .setNameLocalizations(${nameLocalizations})`);
+  lines.push(`    .setDescription(${JSON.stringify(trigger.description || "Generated command")})`);
+  if (descriptionLocalizations) lines.push(`    .setDescriptionLocalizations(${descriptionLocalizations})`);
+  const permissions = String(trigger.defaultMemberPermissions ?? "").trim();
+  if (permissions) lines.push(`    .setDefaultMemberPermissions(${permissions === "null" ? "null" : JSON.stringify(permissions)})`);
+  booleanMethod(lines, "setDMPermission", trigger.dmPermission);
+  booleanMethod(lines, "setNSFW", trigger.nsfw);
+  enumList(lines, "setContexts", trigger.contexts, "CommandContext", { guild: "Guild", bot: "Bot", dm: "DM" });
+  enumList(lines, "setIntegrationTypes", trigger.integrationTypes, "IntegrationType", { guild: "GuildInstall", user: "UserInstall" });
+  for (const option of parseJsonArray(trigger.options).slice(0, 25)) {
+    lines.push(...commandOptionLines(option, "    "));
+  }
+  lines[lines.length - 1] += ",";
+  return lines;
 }
 
 function generateTypeScript(nodes: Node[], edges: Edge[], preferredTriggerId?: string) {
@@ -544,6 +772,7 @@ function generateTypeScript(nodes: Node[], edges: Edge[], preferredTriggerId?: s
   }
   if (body.some((line) => line.includes("interactionUser"))) body.unshift("    const interactionUser = interaction.user ?? interaction.member?.user;");
 
+  const commandLines = startType === "slash-command" ? commandBuilderLines(trigger) : [];
   const importNames = new Set<string>();
   const addImports = (...names: string[]) => names.forEach((name) => importNames.add(name));
   if (startType === "slash-command") addImports("command", "CommandBuilder");
@@ -552,6 +781,9 @@ function generateTypeScript(nodes: Node[], edges: Edge[], preferredTriggerId?: s
   if (startType === "button" || startType === "select-menu") addImports("component");
   if (startType === "modal-submit") addImports("modal");
   if (body.some((line) => line.includes("MessageFlags."))) addImports("MessageFlags");
+  if (commandLines.some((line) => line.includes("CommandContext."))) addImports("CommandContext");
+  if (commandLines.some((line) => line.includes("IntegrationType."))) addImports("IntegrationType");
+  if (commandLines.some((line) => line.includes("ChannelType."))) addImports("ChannelType");
   if (reachable.some((node) => (node.data as any).nodeType === "show-modal")) addImports("ModalBuilder", "LabelBuilder", "TextInputBuilder", "TextInputStyle");
   const importLine = `import { ${[...importNames].join(", ")} } from "mini-interactions";`;
 
@@ -601,9 +833,7 @@ function generateTypeScript(nodes: Node[], edges: Edge[], preferredTriggerId?: s
     importLine,
     "",
     `export const ${camel(trigger.name || "generated")}Command = command(`,
-    "  new CommandBuilder()",
-    `    .setName(${JSON.stringify(trigger.name || "generated")})`,
-    `    .setDescription(${JSON.stringify(trigger.description || "Generated command")}),`,
+    ...commandLines,
     "  async (interaction) => {",
     ...body,
     "  },",
