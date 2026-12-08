@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Blocks,
   BookOpen,
@@ -12,6 +12,7 @@ import {
   Home,
   KeyRound,
   LayoutDashboard,
+  Link2,
   Menu,
   Rocket,
   Search,
@@ -49,7 +50,7 @@ const groups = [
   { label: "Start", icon: Rocket, ids: ["overview", "discord-setup", "quickstart", "mini-app", "deployment"] },
   { label: "Core", icon: ShieldCheck, ids: ["verification", "router", "context", "miniinteraction", "interaction-objects"] },
   { label: "Build", icon: Component, ids: ["commands", "components", "embeds", "modals"] },
-  { label: "Platform", icon: Cloud, ids: ["rest", "oauth", "database", "webhooks"] },
+  { label: "Platform", icon: Cloud, ids: ["rest", "oauth", "database", "links", "webhooks"] },
   { label: "Reference", icon: BookOpen, ids: ["utilities", "recipes", "errors", "api-index"] },
 ];
 
@@ -71,6 +72,7 @@ const iconById: Record<string, typeof Rocket> = {
   rest: Cloud,
   oauth: KeyRound,
   database: Database,
+  links: Link2,
   webhooks: Webhook,
   utilities: Wrench,
   recipes: BookOpen,
@@ -97,6 +99,7 @@ function Brand() {
 export default function DocsPage() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState("overview");
+  const activeRef = useRef("overview");
   const [open, setOpen] = useState(false);
 
   const visibleIds = useMemo(() => {
@@ -116,21 +119,39 @@ export default function DocsPage() {
   });
 
   useEffect(() => {
-    const scrollToHashSection = () => {
+    const hashSectionId = () => {
       const match = window.location.hash.match(/^#\/docs\/?([^/]+)?/);
-      const id = match?.[1] || "overview";
+      return match?.[1] || "overview";
+    };
+    const scrollToHashSection = () => {
+      const id = hashSectionId();
       window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 30);
+    };
+    let resizeTimer = 0;
+    const scrollAfterResize = () => {
+      const shouldReanchor = activeRef.current === hashSectionId();
+      window.clearTimeout(resizeTimer);
+      if (!shouldReanchor) return;
+      resizeTimer = window.setTimeout(scrollToHashSection, 120);
     };
     scrollToHashSection();
     window.addEventListener("hashchange", scrollToHashSection);
-    return () => window.removeEventListener("hashchange", scrollToHashSection);
+    window.addEventListener("resize", scrollAfterResize);
+    return () => {
+      window.clearTimeout(resizeTimer);
+      window.removeEventListener("hashchange", scrollToHashSection);
+      window.removeEventListener("resize", scrollAfterResize);
+    };
   }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible) setActive(visible.target.id);
+        if (visible) {
+          activeRef.current = visible.target.id;
+          setActive(visible.target.id);
+        }
       },
       { rootMargin: "-12% 0px -72% 0px", threshold: [0.02, 0.15, 0.4] },
     );
@@ -175,7 +196,7 @@ export default function DocsPage() {
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input data-docs-search value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search docs" autoCorrect="off" autoCapitalize="none" spellCheck={false} className="h-9 rounded-md border-input bg-background pl-9 pr-10 shadow-none placeholder:text-muted-foreground/80" />
+        <Input data-docs-search name="docs-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search docs" autoCorrect="off" autoCapitalize="none" spellCheck={false} className="h-9 rounded-md border-input bg-background pl-9 pr-10 shadow-none placeholder:text-muted-foreground/80" />
         <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 text-[10px] text-muted-foreground">/</kbd>
       </div>
       <ScrollArea className="min-h-0 flex-1 pr-3">
@@ -194,7 +215,11 @@ export default function DocsPage() {
                     const Icon = iconById[section.id] ?? BookOpen;
                     return (
                       <Button key={section.id} asChild variant="ghost" className={cn("h-8 w-full justify-start gap-2.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground", active === section.id && "bg-accent text-foreground hover:bg-accent hover:text-foreground")}>
-                        <a href={`#/docs/${section.id}`} onClick={() => setOpen(false)}>
+                        <a href={`#/docs/${section.id}`} onClick={(event) => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                          setOpen(false);
+                          window.setTimeout(() => document.getElementById(section.id)?.scrollIntoView(), 30);
+                        }}>
                           <Icon className="size-4" />
                           <span className="truncate">{section.title}</span>
                         </a>

@@ -10,6 +10,7 @@
 | `mini-interactions/database` | Optional MongoDB-backed document storage |
 | `mini-interactions/oauth2` | Discord OAuth2 URLs, token exchange, refresh, revocation, typed scopes |
 | `mini-interactions/github` | GitHub OAuth, repository automation, webhook events, Projects v2, and Actions/CI-CD helpers |
+| `mini-interactions/links` | Shared-storage, consent-gated read access between cooperating apps |
 | `mini-interactions/webhooks` | Signature-verified Discord webhook event endpoints |
 | `mini-interactions/node` | Legacy Node/Vercel filesystem adapter (`MiniInteraction`) |
 
@@ -219,6 +220,51 @@ const user = await db.get("user-1");
 ```
 
 The database module has an optional `mongodb` peer dependency. The core interaction runtime never imports MongoDB.
+
+## Links module
+
+`mini-interactions/links` provides the shared-storage core for linking cooperating apps. The owner app publishes user-scoped records, the consumer app requests access, and the owner records the user's decision. Approved consumers get read-only access to the requested namespace:
+
+```ts
+import { MiniDatabase } from "mini-interactions/database";
+import { MiniLinkPool } from "mini-interactions/links";
+
+// Both apps must use the same persistent storage in their own deployments.
+const storage = MiniDatabase.fromEnv();
+const economy = new MiniLinkPool({ appId: "economy", storage });
+const kaeru = new MiniLinkPool({ appId: "kaeru", storage });
+
+await economy.publish({
+  userId: "discord-user-id",
+  namespace: "wallet",
+  data: { coins: 120 },
+});
+
+await kaeru.requestAccess({
+  ownerAppId: "economy",
+  userId: "discord-user-id",
+  namespace: "wallet",
+});
+
+// The economy app owns the approval UI. Call this only after the user approves:
+await economy.approveAccess({
+  consumerAppId: "kaeru",
+  userId: "discord-user-id",
+  namespace: "wallet",
+});
+
+const wallet = await kaeru.read<{ coins: number }>({
+  ownerAppId: "economy",
+  userId: "discord-user-id",
+  namespace: "wallet",
+});
+```
+
+Use separate namespaces such as `wallet:balance` and `wallet:inventory` when a user should share only part of an app's data. Grants can be declined or revoked with `declineAccess` and `revokeAccess`. `MiniLinkMemoryStorage` is available for tests and local development; production links need shared persistent storage.
+
+The core stores exact owner/consumer/user/namespace grants; it does not yet provide request discovery, notifications, or cross-backend HTTP transport. The owner app must be told which tuple to inspect (for example through its own `/link` command) until the transport layer is added.
+
+This module is a cooperative authorization layer, not a cryptographic boundary: every app with direct write access to the shared storage can bypass it. For independent backends or mutually distrustful app operators, put the owner app's data behind a service-to-service API and use this same grant model as the state machine.
 
 ## OAuth2 module
 

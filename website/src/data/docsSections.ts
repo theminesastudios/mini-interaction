@@ -23,7 +23,7 @@ export const docsSections: DocsSection[] = [
         <article><strong>Edge-safe core</strong><span>No Node filesystem, MongoDB, or Vercel dependency is required for interactions.</span></article>
         <article><strong>Typed routing</strong><span>Commands, context menus, components, modals, and autocomplete receive typed interaction wrappers.</span></article>
         <article><strong>Builder validation</strong><span>Command, component, modal, embed, and layout constraints are checked before payloads reach Discord.</span></article>
-        <article><strong>Platform modules</strong><span>REST, OAuth2, database, lobby, identity, and webhook-event helpers ship as focused exports.</span></article>
+        <article><strong>Platform modules</strong><span>REST, OAuth2, database, linked app data, lobby, identity, and webhook-event helpers ship as focused exports.</span></article>
       </div>`,
   },
   {
@@ -516,6 +516,78 @@ const config = new MiniDatabaseBuilder()
       <tr><td><code>validate()</code>, <code>applyDefaults()</code>, <code>toJSON()</code></td><td>Validate and normalize stored data.</td></tr>
       <tr><td><code>MiniDatabase.get()</code>, <code>set()</code>, <code>update()</code>, <code>delete()</code>, <code>close()</code></td><td>Document persistence operations.</td></tr>
     </tbody></table>`,
+  },
+  {
+    id: "links",
+    title: "Linked app data",
+    html: `<div class="section-heading"><span class="section-kicker">Platform</span><h2>Linked app data</h2><p><code>mini-interactions/links</code> is the shared-storage core for consent-gated, read-only data sharing between cooperating Discord apps.</p></div>
+    <div class="link-visual" role="img" aria-label="Kaeru and connected apps linked through user approval">
+      <div class="link-app owner">
+        <img class="link-portrait" src="/assets/kaeru.webp" alt="" width="42" height="42" />
+        <strong>Kaeru</strong>
+        <span>owner app</span>
+      </div>
+      <div class="link-connector"><span>request</span></div>
+      <div class="link-approval">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>user approval</span>
+      </div>
+      <div class="link-connector"><span>read-only</span></div>
+      <div class="link-app consumer">
+        <div class="link-connections" aria-hidden="true">
+          <span class="link-connection github"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span>
+          <span class="link-connection x"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M18.9 2H22l-7.03 8.03L23 22h-6.59l-5.16-6.74L5.34 22H2.24l7.52-8.59L1 2h6.76l4.66 6.16L18.9 2zm-1.16 18h1.83L6.38 3.9H4.42L17.74 20z"/></svg></span>
+          <span class="link-connection spotify"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.42 1.56-.301.421-1.02.599-1.56.3z"/></svg></span>
+        </div>
+        <strong>Connections</strong>
+        <span>approved read-only data</span>
+      </div>
+    </div>
+    <pre><code>import { MiniDatabase } from "mini-interactions/database";
+import { MiniLinkPool } from "mini-interactions/links";
+
+const storage = MiniDatabase.fromEnv();
+const economy = new MiniLinkPool({ appId: "economy", storage });
+const kaeru = new MiniLinkPool({ appId: "kaeru", storage });
+
+await economy.publish({
+  userId: "discord-user-id",
+  namespace: "wallet",
+  data: { coins: 120 },
+});
+
+await kaeru.requestAccess({
+  ownerAppId: "economy",
+  userId: "discord-user-id",
+  namespace: "wallet",
+});
+
+// The economy app owns the approval UI. Call this only after user consent:
+await economy.approveAccess({
+  consumerAppId: "kaeru",
+  userId: "discord-user-id",
+  namespace: "wallet",
+});
+
+const wallet = await kaeru.read({
+  ownerAppId: "economy",
+  userId: "discord-user-id",
+  namespace: "wallet",
+});</code></pre>
+    <div class="feature-grid">
+      <article><strong>Owner publishes</strong><span>The app that owns data writes user-scoped records into namespaces.</span></article>
+      <article><strong>Consumer requests</strong><span>Another app creates a pending grant for one owner, user, and namespace.</span></article>
+      <article><strong>User consent</strong><span>The owner app records approval, decline, or revocation.</span></article>
+      <article><strong>Read-only access</strong><span>Approved consumers can read the namespace but cannot write owner data through the pool.</span></article>
+    </div>
+    <table><thead><tr><th>API</th><th>Usage</th></tr></thead><tbody>
+      <tr><td><code>publish()</code>, <code>unpublish()</code></td><td>Manage records owned by the current app.</td></tr>
+      <tr><td><code>requestAccess()</code>, <code>getAccess()</code></td><td>Create and inspect access grants.</td></tr>
+      <tr><td><code>approveAccess()</code>, <code>declineAccess()</code>, <code>revokeAccess()</code></td><td>Record owner-side consent decisions.</td></tr>
+      <tr><td><code>read()</code></td><td>Read own records or approved foreign namespaces.</td></tr>
+      <tr><td><code>MiniLinkMemoryStorage</code></td><td>Use ephemeral storage for tests and local development.</td></tr>
+    </tbody></table>
+    <div class="callout important"><p>The core stores exact owner/consumer/user/namespace grants; request discovery, notifications, and cross-backend HTTP transport are intentionally separate. This is cooperative authorization, not a cryptographic boundary: apps with direct write access to the same storage can bypass it. Independent backends should put owner data behind a service-to-service API while keeping the same grant state machine.</p></div>`,
   },
   {
     id: "webhooks",
