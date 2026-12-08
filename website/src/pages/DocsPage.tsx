@@ -12,6 +12,7 @@ import {
   Home,
   KeyRound,
   LayoutDashboard,
+  Link2,
   Menu,
   Rocket,
   Search,
@@ -49,7 +50,7 @@ const groups = [
   { label: "Start", icon: Rocket, ids: ["overview", "discord-setup", "quickstart", "mini-app", "deployment"] },
   { label: "Core", icon: ShieldCheck, ids: ["verification", "router", "context", "miniinteraction", "interaction-objects"] },
   { label: "Build", icon: Component, ids: ["commands", "components", "embeds", "modals"] },
-  { label: "Platform", icon: Cloud, ids: ["rest", "oauth", "database", "webhooks"] },
+  { label: "Platform", icon: Cloud, ids: ["rest", "oauth", "database", "links", "webhooks"] },
   { label: "Reference", icon: BookOpen, ids: ["utilities", "recipes", "errors", "api-index"] },
 ];
 
@@ -71,6 +72,7 @@ const iconById: Record<string, typeof Rocket> = {
   rest: Cloud,
   oauth: KeyRound,
   database: Database,
+  links: Link2,
   webhooks: Webhook,
   utilities: Wrench,
   recipes: BookOpen,
