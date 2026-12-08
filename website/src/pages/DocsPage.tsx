@@ -215,7 +215,8 @@ export default function DocsPage() {
                     const Icon = iconById[section.id] ?? BookOpen;
                     return (
                       <Button key={section.id} asChild variant="ghost" className={cn("h-8 w-full justify-start gap-2.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground", active === section.id && "bg-accent text-foreground hover:bg-accent hover:text-foreground")}>
-                        <a href={`#/docs/${section.id}`} onClick={() => {
+                        <a href={`#/docs/${section.id}`} onClick={(event) => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                           setOpen(false);
                           window.setTimeout(() => document.getElementById(section.id)?.scrollIntoView(), 30);
                         }}>
