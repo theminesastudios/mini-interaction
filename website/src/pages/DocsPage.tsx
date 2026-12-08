@@ -123,9 +123,19 @@ export default function DocsPage() {
       const id = match?.[1] || "overview";
       window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 30);
     };
+    let resizeTimer = 0;
+    const scrollAfterResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(scrollToHashSection, 120);
+    };
     scrollToHashSection();
     window.addEventListener("hashchange", scrollToHashSection);
-    return () => window.removeEventListener("hashchange", scrollToHashSection);
+    window.addEventListener("resize", scrollAfterResize);
+    return () => {
+      window.clearTimeout(resizeTimer);
+      window.removeEventListener("hashchange", scrollToHashSection);
+      window.removeEventListener("resize", scrollAfterResize);
+    };
   }, []);
 
   useEffect(() => {
@@ -196,7 +206,10 @@ export default function DocsPage() {
                     const Icon = iconById[section.id] ?? BookOpen;
                     return (
                       <Button key={section.id} asChild variant="ghost" className={cn("h-8 w-full justify-start gap-2.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground", active === section.id && "bg-accent text-foreground hover:bg-accent hover:text-foreground")}>
-                        <a href={`#/docs/${section.id}`} onClick={() => setOpen(false)}>
+                        <a href={`#/docs/${section.id}`} onClick={() => {
+                          setOpen(false);
+                          window.setTimeout(() => document.getElementById(section.id)?.scrollIntoView(), 30);
+                        }}>
                           <Icon className="size-4" />
                           <span className="truncate">{section.title}</span>
                         </a>

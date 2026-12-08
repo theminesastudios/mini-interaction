@@ -368,6 +368,18 @@
   .docs-content .feature-grid, .docs-content .index-columns { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .docs-content .api-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+@media (max-width: 520px) {
+  .docs-content .link-visual {
+    grid-template-columns: minmax(72px,96px) minmax(18px,1fr) 46px minmax(18px,1fr) minmax(72px,96px);
+    gap: 6px;
+    padding: 12px;
+  }
+  .docs-content .link-icon { width: 36px; height: 36px; }
+  .docs-content .link-approval { width: 44px; height: 44px; }
+  .docs-content .link-approval span { top: 50px; font-size: 9px; }
+  .docs-content .link-connector span { display: none; }
+}
+
 @media (max-width: 720px) {
   .docs-content h1 { font-size: 32px; }
   .docs-content .feature-grid, .docs-content .index-columns, .docs-content .api-grid, .docs-content .two-column, .docs-content .next-steps { grid-template-columns: 1fr; }
