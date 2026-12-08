@@ -381,6 +381,7 @@
 }
 
 @media (max-width: 720px) {
+  .docs-card { scroll-margin-top: 76px; }
   .docs-content h1 { font-size: 32px; }
   .docs-content .feature-grid, .docs-content .index-columns, .docs-content .api-grid, .docs-content .two-column, .docs-content .next-steps { grid-template-columns: 1fr; }
   .docs-content .install-card { align-items: stretch; flex-direction: column; }
