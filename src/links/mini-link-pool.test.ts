@@ -43,6 +43,20 @@ class MiniDatabaseLikeStorage implements MiniLinkStorage {
 	}
 }
 
+class RevokeDuringReadStorage extends MiniLinkMemoryStorage {
+	private triggered = false;
+	onFirstGrantGet: (() => Promise<void>) | undefined;
+
+	override async get(key: string): Promise<Record<string, unknown> | null> {
+		const document = await super.get(key);
+		if (!this.triggered && this.onFirstGrantGet && key === "mini-link:grant:economy:kaeru:user-1:wallet") {
+			this.triggered = true;
+			await this.onFirstGrantGet();
+		}
+		return document;
+	}
+}
+
 function readInput(ownerAppId = "economy") {
 	return {
 		ownerAppId,
@@ -212,6 +226,27 @@ test("a grant whose payload does not match its key cannot authorize reads", asyn
 			updatedAt: 0,
 		},
 	});
+
+	await assert.rejects(
+		kaeru.read(input),
+		(error: unknown) => error instanceof MiniLinkError && error.code === "access_denied",
+	);
+});
+
+test("revocation during a foreign read blocks newly published data", async () => {
+	const storage = new RevokeDuringReadStorage();
+	const economy = new MiniLinkPool({ appId: "economy", storage });
+	const kaeru = new MiniLinkPool({ appId: "kaeru", storage });
+	const input = readInput();
+
+	await economy.publish({ userId: input.userId, namespace: input.namespace, data: { coins: 10 } });
+	await kaeru.requestAccess(input);
+	await economy.approveAccess(decisionInput());
+
+	storage.onFirstGrantGet = async () => {
+		await economy.revokeAccess(decisionInput());
+		await economy.publish({ userId: input.userId, namespace: input.namespace, data: { coins: 99 } });
+	};
 
 	await assert.rejects(
 		kaeru.read(input),

@@ -308,23 +308,10 @@ export class MiniLinkPool {
 	/** Reads another app's record when an approved grant exists, or this app's own record directly. */
 	async read<T = unknown>(input: MiniLinkReadInput): Promise<T | undefined> {
 		this.assertReadInput(input);
+		const foreignRead = input.ownerAppId !== this.appId;
 
-		if (input.ownerAppId !== this.appId) {
-			const grant = asGrant(
-				storedValue(
-					await this.storage.get(grantKey(input.ownerAppId, this.appId, input.userId, input.namespace)),
-					"mini-link-grant",
-				),
-			);
-			if (
-				!matchesGrant(grant, input.ownerAppId, this.appId, input.userId, input.namespace) ||
-				grant.status !== "approved"
-			) {
-				throw new MiniLinkError(
-					"access_denied",
-					`${this.appId} cannot read ${input.ownerAppId}/${input.namespace}; grant status is ${grant?.status ?? "missing"}`,
-				);
-			}
+		if (foreignRead) {
+			await this.assertApprovedAccess(input);
 		}
 
 		const record = asRecord<T>(
@@ -342,7 +329,28 @@ export class MiniLinkPool {
 			return undefined;
 		}
 
+		if (foreignRead) {
+			await this.assertApprovedAccess(input);
+		}
 		return record.data;
+	}
+
+	private async assertApprovedAccess(input: MiniLinkReadInput): Promise<void> {
+		const grant = asGrant(
+			storedValue(
+				await this.storage.get(grantKey(input.ownerAppId, this.appId, input.userId, input.namespace)),
+				"mini-link-grant",
+			),
+		);
+		if (
+			!matchesGrant(grant, input.ownerAppId, this.appId, input.userId, input.namespace) ||
+			grant.status !== "approved"
+		) {
+			throw new MiniLinkError(
+				"access_denied",
+				`${this.appId} cannot read ${input.ownerAppId}/${input.namespace}; grant status is ${grant?.status ?? "missing"}`,
+			);
+		}
 	}
 
 	private async writeAccessStatus(
