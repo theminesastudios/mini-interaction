@@ -250,6 +250,37 @@
 .docs-content .link-app strong { color: #e8e8e5; font-size: 12px; line-height: 1.2; }
 .docs-content .link-app > span:last-child { color: #858585; font-size: 10.5px; line-height: 1.25; }
 .docs-content .link-icon { display: block; width: 42px; height: 42px; }
+.docs-content .link-portrait {
+  display: block;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #5b463c;
+  border-radius: 13px;
+  background: #2b2522;
+  object-fit: cover;
+}
+.docs-content .link-connections {
+  display: flex;
+  width: 42px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+}
+.docs-content .link-connection {
+  display: grid;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 2px solid #1c1c1c;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0,0,0,.35);
+}
+.docs-content .link-connection + .link-connection { margin-left: -7px; }
+.docs-content .link-connection svg { width: 14px; height: 14px; }
+.docs-content .link-connection.github { color: #fff; background: #24292f; }
+.docs-content .link-connection.x { color: #fff; background: #050505; }
+.docs-content .link-connection.spotify { color: #1ed760; background: #102017; }
 .docs-content .link-connector {
   position: relative;
   display: flex;
@@ -374,7 +405,12 @@
     gap: 6px;
     padding: 12px;
   }
-  .docs-content .link-icon { width: 36px; height: 36px; }
+  .docs-content .link-icon, .docs-content .link-portrait { width: 36px; height: 36px; }
+  .docs-content .link-portrait { border-radius: 11px; }
+  .docs-content .link-connections { width: 36px; height: 36px; }
+  .docs-content .link-connection { width: 24px; height: 24px; }
+  .docs-content .link-connection + .link-connection { margin-left: -6px; }
+  .docs-content .link-connection svg { width: 12px; height: 12px; }
   .docs-content .link-approval { width: 44px; height: 44px; }
   .docs-content .link-approval span { top: 50px; font-size: 9px; }
   .docs-content .link-connector span { display: none; }

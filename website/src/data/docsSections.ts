@@ -521,16 +521,11 @@ const config = new MiniDatabaseBuilder()
     id: "links",
     title: "Linked app data",
     html: `<div class="section-heading"><span class="section-kicker">Platform</span><h2>Linked app data</h2><p><code>mini-interactions/links</code> is the shared-storage core for consent-gated, read-only data sharing between cooperating Discord apps.</p></div>
-    <div class="link-visual" role="img" aria-label="An owner app and consumer app connected through user approval">
+    <div class="link-visual" role="img" aria-label="Kaeru and connected apps linked through user approval">
       <div class="link-app owner">
-        <svg class="link-icon" viewBox="0 0 42 42" aria-hidden="true">
-          <rect x="1" y="1" width="40" height="40" rx="11" fill="#2b2522" stroke="#5b463c"/>
-          <ellipse cx="21" cy="15" rx="9" ry="4" fill="none" stroke="#ce9178" stroke-width="2"/>
-          <path d="M12 15v10c0 2.2 4 4 9 4s9-1.8 9-4V15" fill="none" stroke="#ce9178" stroke-width="2" stroke-linecap="round"/>
-          <path d="M12 20c0 2.2 4 4 9 4s9-1.8 9-4" fill="none" stroke="#ce9178" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <strong>Owner app</strong>
-        <span>publishes data</span>
+        <img class="link-portrait" src="/assets/kaeru.webp" alt="" width="42" height="42" />
+        <strong>Kaeru</strong>
+        <span>owner app</span>
       </div>
       <div class="link-connector"><span>request</span></div>
       <div class="link-approval">
@@ -539,18 +534,13 @@ const config = new MiniDatabaseBuilder()
       </div>
       <div class="link-connector"><span>read-only</span></div>
       <div class="link-app consumer">
-        <svg class="link-icon" viewBox="0 0 42 42" aria-hidden="true">
-          <rect x="1" y="1" width="40" height="40" rx="11" fill="#202936" stroke="#3f5068"/>
-          <path d="M21 7v5" stroke="#8aa9d6" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="21" cy="7" r="2" fill="#8aa9d6"/>
-          <rect x="11" y="12" width="20" height="18" rx="5" fill="none" stroke="#8aa9d6" stroke-width="2"/>
-          <circle cx="17" cy="20" r="1.8" fill="#8aa9d6"/>
-          <circle cx="25" cy="20" r="1.8" fill="#8aa9d6"/>
-          <path d="M17 25c1.2 1 2.5 1.5 4 1.5s2.8-.5 4-1.5" fill="none" stroke="#8aa9d6" stroke-width="1.8" stroke-linecap="round"/>
-          <path d="M11 19H8m3 5H8m26-5h-3m3 5h-3" stroke="#8aa9d6" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <strong>Consumer app</strong>
-        <span>reads with consent</span>
+        <div class="link-connections" aria-hidden="true">
+          <span class="link-connection github"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span>
+          <span class="link-connection x"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M18.9 2H22l-7.03 8.03L23 22h-6.59l-5.16-6.74L5.34 22H2.24l7.52-8.59L1 2h6.76l4.66 6.16L18.9 2zm-1.16 18h1.83L6.38 3.9H4.42L17.74 20z"/></svg></span>
+          <span class="link-connection spotify"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.42 1.56-.301.421-1.02.599-1.56.3z"/></svg></span>
+        </div>
+        <strong>Connections</strong>
+        <span>approved read-only data</span>
       </div>
     </div>
     <pre><code>import { MiniDatabase } from "mini-interactions/database";
