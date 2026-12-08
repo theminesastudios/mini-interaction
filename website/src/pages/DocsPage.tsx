@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Blocks,
   BookOpen,
@@ -99,6 +99,7 @@ function Brand() {
 export default function DocsPage() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState("overview");
+  const activeRef = useRef("overview");
   const [open, setOpen] = useState(false);
 
   const visibleIds = useMemo(() => {
@@ -118,14 +119,19 @@ export default function DocsPage() {
   });
 
   useEffect(() => {
-    const scrollToHashSection = () => {
+    const hashSectionId = () => {
       const match = window.location.hash.match(/^#\/docs\/?([^/]+)?/);
-      const id = match?.[1] || "overview";
+      return match?.[1] || "overview";
+    };
+    const scrollToHashSection = () => {
+      const id = hashSectionId();
       window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 30);
     };
     let resizeTimer = 0;
     const scrollAfterResize = () => {
+      const shouldReanchor = activeRef.current === hashSectionId();
       window.clearTimeout(resizeTimer);
+      if (!shouldReanchor) return;
       resizeTimer = window.setTimeout(scrollToHashSection, 120);
     };
     scrollToHashSection();
@@ -142,7 +148,10 @@ export default function DocsPage() {
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible) setActive(visible.target.id);
+        if (visible) {
+          activeRef.current = visible.target.id;
+          setActive(visible.target.id);
+        }
       },
       { rootMargin: "-12% 0px -72% 0px", threshold: [0.02, 0.15, 0.4] },
     );
