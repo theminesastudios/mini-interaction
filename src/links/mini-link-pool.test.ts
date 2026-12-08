@@ -43,6 +43,24 @@ class MiniDatabaseLikeStorage implements MiniLinkStorage {
 	}
 }
 
+class ControlledWriteStorage implements MiniLinkStorage {
+	private inner = new MiniLinkMemoryStorage();
+	failWrites = false;
+
+	async get(key: string): Promise<Record<string, unknown> | null> {
+		return this.inner.get(key);
+	}
+
+	async set(key: string, data: Record<string, unknown>): Promise<boolean> {
+		if (this.failWrites) return false;
+		return this.inner.set(key, data);
+	}
+
+	async delete(key: string): Promise<boolean> {
+		return this.inner.delete(key);
+	}
+}
+
 class RevokeDuringReadStorage extends MiniLinkMemoryStorage {
 	private triggered = false;
 	onFirstGrantGet: (() => Promise<void>) | undefined;
@@ -230,6 +248,27 @@ test("a grant whose payload does not match its key cannot authorize reads", asyn
 	await assert.rejects(
 		kaeru.read(input),
 		(error: unknown) => error instanceof MiniLinkError && error.code === "access_denied",
+	);
+});
+
+test("failed grant writes reject instead of returning unstored grants", async () => {
+	const storage = new ControlledWriteStorage();
+	const economy = new MiniLinkPool({ appId: "economy", storage });
+	const kaeru = new MiniLinkPool({ appId: "kaeru", storage });
+	const input = readInput();
+
+	storage.failWrites = true;
+	await assert.rejects(
+		kaeru.requestAccess(input),
+		(error: unknown) => error instanceof MiniLinkError && error.code === "storage_write_failed",
+	);
+
+	storage.failWrites = false;
+	await kaeru.requestAccess(input);
+	storage.failWrites = true;
+	await assert.rejects(
+		economy.approveAccess(decisionInput()),
+		(error: unknown) => error instanceof MiniLinkError && error.code === "storage_write_failed",
 	);
 });
 

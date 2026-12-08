@@ -60,7 +60,8 @@ export type MiniLinkErrorCode =
 	| "invalid_part"
 	| "self_link"
 	| "grant_not_found"
-	| "access_denied";
+	| "access_denied"
+	| "storage_write_failed";
 
 export class MiniLinkError extends Error {
 	constructor(
@@ -272,7 +273,9 @@ export class MiniLinkPool {
 			createdAt: existing?.createdAt ?? now,
 			updatedAt: now,
 		};
-		await this.storage.set(key, grantDocument(grant));
+		if (!(await this.storage.set(key, grantDocument(grant)))) {
+			throw new MiniLinkError("storage_write_failed", "the access request could not be stored");
+		}
 		return grant;
 	}
 
@@ -376,7 +379,9 @@ export class MiniLinkPool {
 			status,
 			updatedAt: this.now(),
 		};
-		await this.storage.set(key, grantDocument(grant));
+		if (!(await this.storage.set(key, grantDocument(grant)))) {
+			throw new MiniLinkError("storage_write_failed", "the access decision could not be stored");
+		}
 		return grant;
 	}
 
