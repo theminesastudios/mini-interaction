@@ -521,6 +521,38 @@ const config = new MiniDatabaseBuilder()
     id: "links",
     title: "Linked app data",
     html: `<div class="section-heading"><span class="section-kicker">Platform</span><h2>Linked app data</h2><p><code>mini-interactions/links</code> is the shared-storage core for consent-gated, read-only data sharing between cooperating Discord apps.</p></div>
+    <div class="link-visual" role="img" aria-label="An owner app and consumer app connected through user approval">
+      <div class="link-app owner">
+        <svg class="link-icon" viewBox="0 0 42 42" aria-hidden="true">
+          <rect x="1" y="1" width="40" height="40" rx="11" fill="#2b2522" stroke="#5b463c"/>
+          <ellipse cx="21" cy="15" rx="9" ry="4" fill="none" stroke="#ce9178" stroke-width="2"/>
+          <path d="M12 15v10c0 2.2 4 4 9 4s9-1.8 9-4V15" fill="none" stroke="#ce9178" stroke-width="2" stroke-linecap="round"/>
+          <path d="M12 20c0 2.2 4 4 9 4s9-1.8 9-4" fill="none" stroke="#ce9178" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <strong>Owner app</strong>
+        <span>publishes data</span>
+      </div>
+      <div class="link-connector"><span>request</span></div>
+      <div class="link-approval">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>user approval</span>
+      </div>
+      <div class="link-connector"><span>read-only</span></div>
+      <div class="link-app consumer">
+        <svg class="link-icon" viewBox="0 0 42 42" aria-hidden="true">
+          <rect x="1" y="1" width="40" height="40" rx="11" fill="#202936" stroke="#3f5068"/>
+          <path d="M21 7v5" stroke="#8aa9d6" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="21" cy="7" r="2" fill="#8aa9d6"/>
+          <rect x="11" y="12" width="20" height="18" rx="5" fill="none" stroke="#8aa9d6" stroke-width="2"/>
+          <circle cx="17" cy="20" r="1.8" fill="#8aa9d6"/>
+          <circle cx="25" cy="20" r="1.8" fill="#8aa9d6"/>
+          <path d="M17 25c1.2 1 2.5 1.5 4 1.5s2.8-.5 4-1.5" fill="none" stroke="#8aa9d6" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M11 19H8m3 5H8m26-5h-3m3 5h-3" stroke="#8aa9d6" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <strong>Consumer app</strong>
+        <span>reads with consent</span>
+      </div>
+    </div>
     <pre><code>import { MiniDatabase } from "mini-interactions/database";
 import { MiniLinkPool } from "mini-interactions/links";
 
