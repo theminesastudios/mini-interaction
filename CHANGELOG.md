@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+## 0.18.0
+
 ### Added
+- `mini-interactions/devin`: Devin cloud session bridging into Discord. `DevinClient` is a Fetch-only v3 API client (create/get/terminate sessions, cursor-paged messages, replies); `DevinDiscordBridge` renders a compact status message with Open/Reply/Refresh/Stop buttons, edits it on hash change during polling (`syncSession`/`syncAll`), appends Yes/No buttons or a select menu when Devin's latest message asks for a decision, and routes component/modal interactions back into the session with per-owner enforcement. `createFreeCloudSession` uses the experimental internal Teams Free mode id and best-effort terminates + throws `DevinPaidSessionRefusalError` when creation resolves to a documented billed mode. `createAsUserId` passes through the v3 `create_as_user_id` impersonation field so sessions run under a specific Devin user and their per-member free quota.
 - `mini-interactions/links`: shared-storage `MiniLinkPool` records with consent-gated, read-only access grants between cooperating apps, including approval, decline, revocation, and a memory storage adapter for tests/local development.
 - `mini-interactions/github`: Fetch-only GitHub OAuth helpers plus typed REST/GraphQL clients for repositories, webhook configuration, milestones, issues, pull requests, Projects v2, and Actions/CI-CD operations. `ensureRepositoryWebhook` makes Discord-driven automation setup idempotent.
 - `createGitHubWebhooks`: signature-verified inbound GitHub webhook endpoints with chainable typed handlers for pushes, issues, milestones, pull requests, releases, checks, and workflow runs/jobs, plus action filtering, `waitUntil`, and delivery-id context for idempotent Discord reactions.
