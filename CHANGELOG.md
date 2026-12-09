@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.19.1
+
+### Fixed
+- The npm publish workflow publishes directly instead of using npm staged publishing, removing the manual acceptance step for every release.
+
 ## 0.19.0
 
 ### Added
