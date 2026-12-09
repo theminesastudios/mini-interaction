@@ -1,14 +1,17 @@
 import {
 	ButtonStyle,
 	ComponentType,
+	SeparatorSpacingSize,
 	TextInputStyle,
 	type APIButtonComponent,
+	type APIContainerComponent,
 	type APIModalInteractionResponseCallbackData,
-	type APIStringSelectComponent,
+	type APITextDisplayComponent,
 } from "discord-api-types/v10";
 
 import type { DiscordRestClient } from "../core/http/DiscordRestClient.js";
 import type { BaseDiscordMessageOptions } from "../core/messages/message-payloads.js";
+import { InteractionFlags } from "../types/InteractionFlags.js";
 import type { MessageMiniActionRow } from "../types/ComponentTypes.js";
 import type {
 	CreateFreeCloudSessionOptions,
@@ -18,6 +21,8 @@ import type {
 } from "./DevinClient.js";
 
 const DEVIN_CUSTOM_ID_PREFIX = "dv";
+const DEVIN_ACCENT_COLOR = 0x5865f2;
+const DEVIN_WAITING_ACCENT_COLOR = 0xf0b232;
 const MAX_DISCORD_CONTENT_LENGTH = 1900;
 const MAX_COMPONENT_LABEL_LENGTH = 80;
 const MAX_SELECT_TEXT_LENGTH = 100;
@@ -90,6 +95,12 @@ export type DevinBridgeComponentResult =
 	| { handled: true; action: "modal"; modal: APIModalInteractionResponseCallbackData }
 	| { handled: true; action: "synced"; result: DevinBridgeSyncResult }
 	| { handled: true; action: "stopped"; result: DevinBridgeSyncResult };
+
+export type DevinReplyInput = {
+	text?: string;
+	decision?: string;
+	files?: Array<{ url: string; filename: string }>;
+};
 
 export class DevinDiscordBridge {
 	private readonly store: DevinBridgeStore;
@@ -171,9 +182,9 @@ export class DevinDiscordBridge {
 		return results;
 	}
 
-	async reply(sessionId: string, message: string): Promise<DevinBridgeSyncResult> {
+	async reply(sessionId: string, message: string, attachmentUrls?: string[]): Promise<DevinBridgeSyncResult> {
 		const id = normaliseSessionId(sessionId);
-		await this.options.devin.sendMessage(id, message);
+		await this.options.devin.sendMessage(id, message, attachmentUrls);
 		return this.syncSession(id);
 	}
 
@@ -193,7 +204,12 @@ export class DevinDiscordBridge {
 		await this.assertCanUseSession(action.sessionId, userId);
 
 		if (action.type === "reply") {
-			return { handled: true, action: "modal", modal: buildDevinReplyModal(action.sessionId) };
+			const state = await this.store.get(normaliseSessionId(action.sessionId));
+			return {
+				handled: true,
+				action: "modal",
+				modal: buildDevinReplyModal(action.sessionId, state?.decisionOptions ?? []),
+			};
 		}
 		if (action.type === "refresh") {
 			return { handled: true, action: "synced", result: await this.syncSession(action.sessionId) };
@@ -213,11 +229,34 @@ export class DevinDiscordBridge {
 		return { handled: true, action: "synced", result: await this.reply(action.sessionId, answer) };
 	}
 
-	async handleReplyModal(customId: string, text: string, userId?: string): Promise<DevinBridgeSyncResult | undefined> {
+	async handleReplyModal(
+		customId: string,
+		input: DevinReplyInput,
+		userId?: string,
+	): Promise<DevinBridgeSyncResult | undefined> {
 		const sessionId = parseDevinReplyModalCustomId(customId);
 		if (!sessionId) return undefined;
 		await this.assertCanUseSession(sessionId, userId);
-		return this.reply(sessionId, text);
+
+		const parts: string[] = [];
+		if (input.decision) parts.push(input.decision);
+		if (input.text) parts.push(input.text);
+
+		const attachmentUrls: string[] = [];
+		for (const file of input.files ?? []) {
+			const response = await fetch(file.url);
+			if (!response.ok) {
+				throw new Error(`[DevinDiscordBridge] downloading the Discord attachment failed: ${response.status}`);
+			}
+			const uploaded = await this.options.devin.uploadAttachment(await response.blob(), file.filename);
+			attachmentUrls.push(uploaded.url);
+		}
+
+		const message = parts.join("\n") || (attachmentUrls.length > 0 ? "(attachments)" : "");
+		if (!message) {
+			throw new Error("[DevinDiscordBridge] the reply is empty");
+		}
+		return this.reply(sessionId, message, attachmentUrls);
 	}
 
 	private async assertCanUseSession(sessionId: string, userId?: string): Promise<void> {
@@ -245,24 +284,34 @@ export function renderDevinSession(
 	const title = session.title || "Devin session";
 	const transcript = formatTranscript(messages);
 	const pullRequests = session.pull_requests.map((pr) => pr.pr_url);
-	const contentLines = [
-		`**Devin: ${truncatePlainText(title, 100)}**`,
-		`\`${status}\` · <${session.url}>`,
-	];
 
+	const blocks: APITextDisplayComponent[] = [
+		textDisplay(`## ${truncatePlainText(title, 100)}\n\`${status}\``),
+	];
 	if (decision) {
-		contentLines.push("", `**Devin asks:** ${truncatePlainText(decision.question, 180)}`);
+		blocks.push(textDisplay(`**Devin asks:** ${truncatePlainText(decision.question, 180)}`));
 	}
 	if (transcript) {
-		contentLines.push("", transcript);
+		blocks.push(textDisplay(transcript));
 	}
 	if (pullRequests.length > 0) {
-		contentLines.push("", `**PRs:** ${pullRequests.map((url) => `<${url}>`).join(" · ")}`);
+		blocks.push(textDisplay(`**PRs:** ${pullRequests.map((url) => `<${url}>`).join(" · ")}`));
 	}
 
+	const waiting = session.status_detail === "waiting_for_user" || decision !== null;
+	const container: APIContainerComponent = {
+		type: ComponentType.Container,
+		accent_color: waiting ? DEVIN_WAITING_ACCENT_COLOR : DEVIN_ACCENT_COLOR,
+		components: [
+			...blocks,
+			{ type: ComponentType.Separator, spacing: SeparatorSpacingSize.Small },
+			...buildDevinSessionComponents(session.session_id, session.url),
+		],
+	};
+
 	return {
-		content: truncateDiscordContent(contentLines.join("\n")),
-		components: buildDevinSessionComponents(session.session_id, session.url, decision),
+		flags: InteractionFlags.IsComponentsV2,
+		components: [container],
 		allowedMentions: { parse: [] },
 	};
 }
@@ -270,10 +319,10 @@ export function renderDevinSession(
 export function buildDevinSessionComponents(
 	sessionId: string,
 	sessionUrl: string,
-	decision: DevinDecision | null,
+	_decision?: unknown,
 ): MessageMiniActionRow[] {
 	const id = normaliseSessionId(sessionId);
-	const rows: MessageMiniActionRow[] = [
+	return [
 		{
 			type: ComponentType.ActionRow,
 			components: [
@@ -284,45 +333,69 @@ export function buildDevinSessionComponents(
 			],
 		},
 	];
-
-	if (!decision) return rows;
-	if (isYesNoDecision(decision)) {
-		rows.push({
-			type: ComponentType.ActionRow,
-			components: [
-				button("Yes", ButtonStyle.Success, devinComponentCustomId("dy", id)),
-				button("No", ButtonStyle.Secondary, devinComponentCustomId("dn", id)),
-			],
-		});
-		return rows;
-	}
-
-	rows.push({
-		type: ComponentType.ActionRow,
-		components: [decisionSelect(id, decision.options)],
-	});
-	return rows;
 }
 
-export function buildDevinReplyModal(sessionId: string): APIModalInteractionResponseCallbackData {
+export function buildDevinReplyModal(
+	sessionId: string,
+	decisionOptions: readonly string[] = [],
+): APIModalInteractionResponseCallbackData {
+	const components: APIModalInteractionResponseCallbackData["components"] = [];
+
+	if (decisionOptions.length > 0) {
+		components.push({
+			type: ComponentType.Label,
+			label: "Devin's question",
+			description: "Pick an answer, write your own below, or both",
+			component: {
+				type: ComponentType.StringSelect,
+				custom_id: "decision",
+				placeholder: "Choose an answer for Devin",
+				min_values: 0,
+				max_values: 1,
+				required: false,
+				options: decisionOptions.slice(0, 25).map((option, index) => {
+					const label = truncatePlainText(option, MAX_SELECT_TEXT_LENGTH);
+					return {
+						label,
+						value: `${index}:${truncatePlainText(option, MAX_SELECT_TEXT_LENGTH - 3)}`,
+					};
+				}),
+			},
+		} as never);
+	}
+
+	components.push(
+		{
+			type: ComponentType.Label,
+			label: "Message",
+			description: "Sent to the Devin session",
+			component: {
+				type: ComponentType.TextInput,
+				custom_id: "reply",
+				style: TextInputStyle.Paragraph,
+				required: false,
+				max_length: 4000,
+				placeholder: "Tell Devin what to do next",
+			},
+		} as never,
+		{
+			type: ComponentType.Label,
+			label: "Attachments",
+			description: "Files are uploaded to the Devin session",
+			component: {
+				type: ComponentType.FileUpload,
+				custom_id: "files",
+				required: false,
+				min_values: 0,
+				max_values: 3,
+			},
+		} as never,
+	);
+
 	return {
 		custom_id: devinComponentCustomId("rm", normaliseSessionId(sessionId)),
 		title: "Reply to Devin",
-		components: [
-			{
-				type: ComponentType.Label,
-				label: "Message",
-				description: "Sent to the Devin session",
-				component: {
-					type: ComponentType.TextInput,
-					custom_id: "reply",
-					style: TextInputStyle.Paragraph,
-					required: true,
-					max_length: 4000,
-					placeholder: "Tell Devin what to do next",
-				},
-			},
-		],
+		components,
 	};
 }
 
@@ -409,6 +482,10 @@ function button(
 	};
 }
 
+function textDisplay(content: string): APITextDisplayComponent {
+	return { type: ComponentType.TextDisplay, content };
+}
+
 function linkButton(label: string, url: string): APIButtonComponent {
 	return {
 		type: ComponentType.Button,
@@ -418,33 +495,16 @@ function linkButton(label: string, url: string): APIButtonComponent {
 	};
 }
 
-function decisionSelect(sessionId: string, options: readonly string[]): APIStringSelectComponent {
-	return {
-		type: ComponentType.StringSelect,
-		custom_id: devinComponentCustomId("ds", sessionId),
-		placeholder: "Choose an answer for Devin",
-		min_values: 1,
-		max_values: 1,
-		options: options.slice(0, 25).map((option, index) => {
-			const label = truncatePlainText(option, MAX_SELECT_TEXT_LENGTH);
-			return {
-				label,
-				value: `${index}:${truncatePlainText(option, MAX_SELECT_TEXT_LENGTH - 3)}`,
-			};
-		}),
-	};
-}
-
 function decodeDecisionSelectValue(value: string | undefined): string | undefined {
 	return value?.replace(/^\d{1,2}:/, "");
 }
 
 function formatTranscript(messages: readonly DevinSessionMessage[]): string {
-	const recent = messages.slice(-4);
+	const recent = messages.slice(-2);
 	return recent
 		.map((message) => {
 			const speaker = message.source === "devin" ? "Devin" : message.username ?? "User";
-			const text = truncatePlainText(stripMarkdown(message.message), 420);
+			const text = truncatePlainText(stripMarkdown(message.message), 300);
 			return `> **${speaker}:** ${text}`;
 		})
 		.filter((line) => line.length > 0)

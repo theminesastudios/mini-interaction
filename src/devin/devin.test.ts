@@ -157,23 +157,21 @@ test("extractDevinDecision reads numbered options and yes-no questions", () => {
 	assert.equal(extractDevinDecision("Here is the update."), null);
 });
 
-test("decision components use yes-no buttons or a select menu", () => {
-	const yesNoRows = buildDevinSessionComponents("devin-abc", "https://example.com", {
+test("the reply modal carries a decision select, text input, and file upload", () => {
+	const rows = buildDevinSessionComponents("devin-abc", "https://example.com", {
 		question: "Should I continue?",
 		options: ["Yes", "No"],
 	});
-	assert.equal(yesNoRows.length, 2);
-	assert.equal(yesNoRows[1].components[0].type, ComponentType.Button);
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].components.length, 4);
 
-	const selectRows = buildDevinSessionComponents("devin-abc", "https://example.com", {
-		question: "Which option?",
-		options: ["MongoDB", "D1", "KV"],
-	});
-	const select = selectRows[1].components[0];
-	assert.equal(select.type, ComponentType.StringSelect);
-	if (select.type === ComponentType.StringSelect) {
-		assert.deepEqual(select.options.map((option) => option.value), ["0:MongoDB", "1:D1", "2:KV"]);
-	}
+	const modal = buildDevinReplyModal("devin-abc", ["MongoDB", "D1", "KV"]);
+	const labels = modal.components as Array<{ component?: { type: number; custom_id?: string; options?: Array<{ value: string }> } }>;
+	const select = labels.map((label) => label.component).find((component) => component?.type === ComponentType.StringSelect);
+	assert.ok(select);
+	assert.deepEqual(select?.options?.map((option) => option.value), ["0:MongoDB", "1:D1", "2:KV"]);
+	assert.ok(labels.some((label) => label.component?.type === ComponentType.TextInput));
+	assert.ok(labels.some((label) => label.component?.type === ComponentType.FileUpload));
 
 	assert.deepEqual(parseDevinComponentCustomId("dv:ds:devin-abc"), {
 		type: "decision-select",
@@ -224,10 +222,19 @@ test("syncSession renders and edits the attached Discord message once per conten
 	assert.equal(discordCalls.length, 1);
 	assert.equal(discordCalls[0].method, "PATCH");
 	assert.equal(discordCalls[0].url, "https://discord.com/api/v10/channels/channel-1/messages/message-1");
-	const body = discordCalls[0].body as { content: string; components: unknown[] };
-	assert.match(body.content, /Devin asks/);
-	assert.match(body.content, /waiting_for_user/);
-	assert.equal(body.components.length, 2);
+	const body = discordCalls[0].body as {
+		flags: number;
+		components: Array<{ type: number; components: Array<{ type: number; content?: string; components?: unknown[] }> }>;
+	};
+	assert.equal(body.flags, 32768);
+	const container = body.components[0];
+	assert.equal(container.type, ComponentType.Container);
+	const flat = JSON.stringify(container);
+	assert.match(flat, /Devin asks/);
+	assert.match(flat, /waiting_for_user/);
+	const rows = container.components.filter((component) => component.type === ComponentType.ActionRow);
+	assert.equal(rows.length, 1);
+	assert.equal((rows[0].components as unknown[]).length, 4);
 });
 
 test("session controls reject Discord users other than the recorded owner", async () => {
@@ -267,4 +274,47 @@ test("handleComponent forwards select-menu decisions to Devin", async () => {
 
 	assert.equal(result.handled, true);
 	assert.deepEqual(sentMessages, ["Cloudflare D1"]);
+});
+
+test("handleReplyModal uploads Discord attachments to Devin and links them in the message", async () => {
+	const sent: Array<{ message: string; attachment_urls?: string[] }> = [];
+	const uploads: string[] = [];
+	const devinFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+		const pathname = new URL(String(url)).pathname;
+		if (init?.body instanceof FormData) {
+			uploads.push(pathname);
+			return json({ attachment_id: "att-1", name: "spec.txt", url: "https://files.devin.ai/att-1" });
+		}
+		if (init?.method === "POST" && pathname.endsWith("/messages")) {
+			sent.push(JSON.parse(String(init.body)) as { message: string; attachment_urls?: string[] });
+			return json(session());
+		}
+		if (pathname.endsWith("/messages")) return json({ items: [], end_cursor: null, has_next_page: false });
+		return json(session());
+	}) as typeof fetch;
+	const discordFetch = (async () => json({ id: "message-1", channel_id: "channel-1" })) as typeof fetch;
+	const bridge = new DevinDiscordBridge({
+		devin: new DevinClient({ token: "cog_test", orgId: "org-test", fetch: devinFetch }),
+		discord: new DiscordRestClient({ token: "discord", applicationId: "app", fetchImplementation: discordFetch }),
+		store: new MemoryDevinBridgeStore(),
+	});
+	await bridge.attachSession("devin-abc", "channel-1", "message-1");
+
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = (async () => new Response(new Blob(["file-contents"]))) as typeof fetch;
+	try {
+		await bridge.handleReplyModal("dv:rm:devin-abc", {
+			text: "here is the spec",
+			decision: "Option A",
+			files: [{ url: "https://cdn.discordapp.com/attachments/x/spec.txt", filename: "spec.txt" }],
+		});
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+
+	assert.equal(uploads.length, 1);
+	assert.match(uploads[0], /\/attachments$/);
+	assert.deepEqual(sent, [
+		{ message: "Option A\nhere is the spec", attachment_urls: ["https://files.devin.ai/att-1"] },
+	]);
 });

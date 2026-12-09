@@ -78,6 +78,12 @@ export type DevinSessionMessage = {
 	username?: string | null;
 };
 
+export type DevinAttachment = {
+	attachment_id: string;
+	name: string;
+	url: string;
+};
+
 export type DevinPaginatedResponse<T> = {
 	items: T[];
 	end_cursor?: string | null;
@@ -145,12 +151,16 @@ export function isDevinFreeModeUnsupportedError(error: unknown): boolean {
 	return error instanceof DevinApiError && [400, 422].includes(error.status) && error.body.includes(DEVIN_FREE_CLOUD_MODE);
 }
 
+// workerd throws "Illegal invocation" when the global fetch is invoked with a
+// non-global `this`; wrap it unbound.
+const workerSafeFetch: typeof fetch = (input, init) => fetch(input, init);
+
 export class DevinClient {
 	private readonly fetchImpl: typeof fetch;
 	private readonly baseUrl: string;
 
 	constructor(private readonly options: DevinClientOptions) {
-		this.fetchImpl = options.fetch ?? fetch;
+		this.fetchImpl = options.fetch ?? workerSafeFetch;
 		this.baseUrl = trimTrailingSlash(options.apiBaseUrl ?? DEFAULT_DEVIN_API_BASE_URL);
 	}
 
@@ -257,6 +267,22 @@ export class DevinClient {
 		return this.request<DevinSession>(this.organizationPath(`/sessions/${encodeSessionId(sessionId)}`), {
 			method: "DELETE",
 		});
+	}
+
+	/** Uploads a file so its url can be passed to sendMessage; multipart, so the json request path is bypassed. */
+	async uploadAttachment(file: Blob, filename: string): Promise<DevinAttachment> {
+		const path = this.organizationPath("/attachments");
+		const form = new FormData();
+		form.append("file", file, filename);
+		const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+			method: "POST",
+			headers: { Authorization: `Bearer ${this.options.token}`, Accept: "application/json" },
+			body: form,
+		});
+		if (!response.ok) {
+			throw new DevinApiError(response.status, "POST", path, await response.text());
+		}
+		return (await response.json()) as DevinAttachment;
 	}
 
 	private organizationPath(path: string): string {

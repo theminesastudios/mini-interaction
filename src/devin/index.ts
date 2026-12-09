@@ -7,6 +7,7 @@ export {
 } from "./DevinClient.js";
 export type {
 	CreateDevinSessionOptions,
+	DevinAttachment,
 	CreateFreeCloudSessionOptions,
 	DevinClientOptions,
 	DevinDocumentedMode,
@@ -38,5 +39,6 @@ export type {
 	DevinBridgeSyncResult,
 	DevinComponentAction,
 	DevinDecision,
+	DevinReplyInput,
 	DevinDiscordBridgeOptions,
 } from "./DevinDiscordBridge.js";
