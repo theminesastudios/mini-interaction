@@ -22,6 +22,10 @@
       "types": "./dist/github/index.d.ts",
       "import": "./dist/github/index.js"
     },
+    "./devin": {
+      "types": "./dist/devin/index.d.ts",
+      "import": "./dist/devin/index.js"
+    },
     "./links": {
       "types": "./dist/links/index.d.ts",
       "import": "./dist/links/index.js"

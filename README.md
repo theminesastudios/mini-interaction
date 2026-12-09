@@ -10,6 +10,7 @@
 | `mini-interactions/database` | Optional MongoDB-backed document storage |
 | `mini-interactions/oauth2` | Discord OAuth2 URLs, token exchange, refresh, revocation, typed scopes |
 | `mini-interactions/github` | GitHub OAuth, repository automation, webhook events, Projects v2, and Actions/CI-CD helpers |
+| `mini-interactions/devin` | Devin cloud session bridging, Discord progress messages, replies, buttons, and decision menus |
 | `mini-interactions/links` | Shared-storage, consent-gated read access between cooperating apps |
 | `mini-interactions/webhooks` | Signature-verified Discord webhook event endpoints |
 | `mini-interactions/node` | Legacy Node/Vercel filesystem adapter (`MiniInteraction`) |
@@ -400,6 +401,63 @@ export const POST = githubEvents.fetch;
 ```
 
 Deliveries are HMAC-SHA256 verified before dispatch. First-class helpers cover push, issues, issue comments, milestones, pull requests, releases, check runs/suites, workflow jobs, and workflow runs; `.on(event, action?, handler)` covers every other GitHub event. Use `ctx.delivery` for idempotency because GitHub retries failed deliveries, and pass `waitUntil` when your platform supports background completion.
+
+## Devin module
+
+`mini-interactions/devin` bridges Devin cloud sessions into Discord. It creates a session, renders a compact status message, edits that message when polling sees a change, and routes Discord buttons, select menus, and modal replies back into the Devin session:
+
+```ts
+import { DiscordRestClient } from "mini-interactions";
+import {
+  DevinClient,
+  DevinDiscordBridge,
+  parseDevinComponentCustomId,
+} from "mini-interactions/devin";
+
+const devin = new DevinClient({
+  token: process.env.DEVIN_API_KEY!,
+  orgId: process.env.DEVIN_ORG_ID!,
+});
+const discord = new DiscordRestClient({
+  token: process.env.DISCORD_BOT_TOKEN!,
+  applicationId: process.env.DISCORD_APPLICATION_ID!,
+});
+
+// Production bots should pass a persistent implementation of DevinBridgeStore.
+// MemoryDevinBridgeStore is only for tests or a single long-lived process.
+const bridge = new DevinDiscordBridge({ devin, discord });
+
+const result = await bridge.createFreeSession({
+  channelId: process.env.DISCORD_DEVIN_CHANNEL_ID!,
+  ownerUserId: interaction.user.id,
+  title: "Fix CI",
+  prompt: "Investigate and fix the failing CI workflow.",
+  repos: ["owner/repo"],
+});
+
+// Run this from cron, a queue consumer, or a small worker loop.
+await bridge.syncAll();
+```
+
+The rendered message has an **Open in Devin** link plus **Reply**, **Refresh**, and **Stop** buttons. When Devin's latest message asks a yes/no question or lists two to twenty-five answer choices, the bridge adds Yes/No buttons or a select menu. In your interaction handler, route component custom IDs starting with `dv:` through `bridge.handleComponent`; if the result is `{ action: "modal" }`, respond to Discord with that modal. Route modal custom IDs through `bridge.handleReplyModal` after extracting the `reply` text input.
+
+```ts
+if (interaction.isMessageComponent() && parseDevinComponentCustomId(interaction.customId)) {
+  if (interaction.customId.startsWith("dv:r:")) {
+    const result = await bridge.handleComponent(interaction.customId, [], interaction.user.id);
+    if (result.handled && result.action === "modal") return interaction.showModal(result.modal);
+  }
+
+  await interaction.deferUpdate();
+  await bridge.handleComponent(interaction.customId, interaction.values ?? [], interaction.user.id);
+}
+```
+
+Pass the interacting Discord user id to `handleComponent` and `handleReplyModal`. Sessions created by the bridge remember their owner; other users cannot use the buttons, select menu, or reply modal.
+
+Free-cloud cost guardrail: `createFreeSession` sends the internal Teams Free mode id (`free-for-teams`) because Devin's public v3 API does not document an official Free mode value yet. If the API resolves creation to a documented billed mode, the client best-effort terminates that session and throws `DevinPaidSessionRefusalError` instead of continuing. Treat the module as experimental until Devin publishes the official Free-mode API field, and test it against your organization before relying on it.
+
+The bridge is polling-based because Devin's documented webhooks are inbound, not outbound session-event streams. Keep the poller idempotent: `syncSession` only edits Discord when the rendered content hash changes. Production deployments need a persistent `DevinBridgeStore` keyed by Devin session id so Discord message mappings survive serverless invocations.
 
 ## Webhook events module
 
