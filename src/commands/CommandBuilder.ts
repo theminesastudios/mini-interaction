@@ -27,6 +27,7 @@ const MAX_CHOICES = 25;
 const MAX_NAME_LENGTH = 32;
 /** Maximum description length permitted for commands and options. */
 const MAX_DESCRIPTION_LENGTH = 100;
+const MAX_CHOICE_NAME_LENGTH = 100;
 /** Maximum length of string option values supported by Discord. */
 const MAX_STRING_LENGTH = 6000;
 /** Minimum length of string option values. */
@@ -38,6 +39,12 @@ const COMMAND_NAME_REGEX = /^[-_\p{L}\p{N}\p{sc=Deva}\p{sc=Thai}]{1,32}$/u;
 /**
  * Ensures an option or command name satisfies Discord's requirements.
  */
+function assertChoiceName(name: string): void {
+	if (typeof name !== "string" || name.length === 0 || name.length > MAX_CHOICE_NAME_LENGTH) {
+		throw new RangeError(`Choice name must be a non-empty string of at most ${MAX_CHOICE_NAME_LENGTH} characters`);
+	}
+}
+
 function assertName(name: string, lowerCase = true): void {
 	if (typeof name !== "string" || name.length === 0) {
 		throw new TypeError("Option name must be a non-empty string");
@@ -265,7 +272,7 @@ class StringOptionBuilder extends BaseCommandOptionBuilder<APIApplicationCommand
 		}
 
 		for (const choice of choices) {
-			assertName(choice.name, false);
+			assertChoiceName(choice.name);
 			this.data.choices.push({ ...choice });
 		}
 
@@ -365,7 +372,7 @@ class NumberOptionBuilder extends BaseCommandOptionBuilder<APIApplicationCommand
 		}
 
 		for (const choice of choices) {
-			assertName(choice.name, false);
+			assertChoiceName(choice.name);
 			this.data.choices.push({ ...choice });
 		}
 
