@@ -86,7 +86,12 @@ test("DevinClient creates only the experimental Free cloud mode", async () => {
 	});
 	const client = new DevinClient({ token: "cog_test", orgId: "org-test", fetch: fetchImpl });
 
-	const result = await client.createFreeCloudSession({ prompt: "Fix the bug", title: "Bug fix", repos: ["o/r"] });
+	const result = await client.createFreeCloudSession({
+		prompt: "Fix the bug",
+		title: "Bug fix",
+		repos: ["o/r"],
+		createAsUserId: "user-123",
+	});
 
 	assert.equal(result.session_id, created.session_id);
 	assert.equal(calls[0].authorization, "Bearer cog_test");
@@ -95,6 +100,7 @@ test("DevinClient creates only the experimental Free cloud mode", async () => {
 		title: "Bug fix",
 		devin_mode: DEVIN_FREE_CLOUD_MODE,
 		repos: ["o/r"],
+		create_as_user_id: "user-123",
 	});
 });
 

@@ -433,6 +433,11 @@ const result = await bridge.createFreeSession({
   title: "Fix CI",
   prompt: "Investigate and fix the failing CI workflow.",
   repos: ["owner/repo"],
+  // Optional: create the session as a specific Devin user (service-key
+  // impersonation). The session appears in their web UI and uses their
+  // per-member free quota. Mapping Discord users to Devin user ids is
+  // the bot's own responsibility.
+  createAsUserId: "user-...",
 });
 
 // Run this from cron, a queue consumer, or a small worker loop.

@@ -110,6 +110,7 @@ export type CreateDevinSessionOptions = {
 	attachmentUrls?: string[];
 	structuredOutputSchema?: Record<string, unknown>;
 	structuredOutputRequired?: boolean;
+	createAsUserId?: string;
 };
 
 export type CreateFreeCloudSessionOptions = Omit<CreateDevinSessionOptions, "devinMode">;
@@ -188,6 +189,7 @@ export class DevinClient {
 				attachment_urls: options.attachmentUrls,
 				structured_output_schema: options.structuredOutputSchema,
 				structured_output_required: options.structuredOutputRequired,
+				create_as_user_id: options.createAsUserId,
 			},
 		});
 	}
