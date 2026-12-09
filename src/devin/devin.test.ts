@@ -237,6 +237,59 @@ test("syncSession renders and edits the attached Discord message once per conten
 	assert.equal((rows[0].components as unknown[]).length, 4);
 });
 
+test("syncSession mirrors new Devin messages as thread messages and reposts the panel", async () => {
+	const discordCalls: CapturedCall[] = [];
+	const sessionSnapshot = session();
+	const history = [message("Should I continue?")];
+	let liveMessages = [...history];
+
+	const devinFetch = (async (url: string | URL | Request) => {
+		if (new URL(String(url)).pathname.endsWith("/messages")) {
+			return json({ items: liveMessages, end_cursor: null, has_next_page: false });
+		}
+		return json(sessionSnapshot);
+	}) as typeof fetch;
+	const discordFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+		discordCalls.push({
+			url: String(url),
+			method: init?.method ?? "GET",
+			body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+		});
+		return json({ id: `message-${discordCalls.length}`, channel_id: "channel-1" });
+	}) as typeof fetch;
+
+	const bridge = new DevinDiscordBridge({
+		devin: new DevinClient({ token: "cog_test", orgId: "org-test", fetch: devinFetch }),
+		discord: new DiscordRestClient({ token: "discord", applicationId: "app", fetchImplementation: discordFetch }),
+		store: new MemoryDevinBridgeStore(),
+	});
+	await bridge.attachSession("devin-abc", "channel-1", "message-1");
+
+	await bridge.syncSession("devin-abc");
+	assert.equal(discordCalls.length, 1);
+	assert.equal(discordCalls[0].method, "PATCH");
+
+	liveMessages = [...liveMessages, message("Here is the plan.")];
+	const sync = await bridge.syncSession("devin-abc");
+
+	assert.equal(sync.state.mirroredCount, 2);
+	const mirrorPost = discordCalls[1];
+	assert.equal(mirrorPost.method, "POST");
+	assert.equal(mirrorPost.url, "https://discord.com/api/v10/channels/channel-1/messages");
+	assert.equal((mirrorPost.body as { content: string }).content, "**Devin:**\nHere is the plan.");
+	const deletion = discordCalls[2];
+	assert.equal(deletion.method, "DELETE");
+	assert.match(deletion.url, /messages\/message-1$/);
+	const repost = discordCalls[3];
+	assert.equal(repost.method, "POST");
+	assert.equal((repost.body as { flags: number }).flags, 32768);
+
+	// History existing before bridging is never mirrored.
+	const firstSyncCount = discordCalls.length;
+	await bridge.syncSession("devin-abc");
+	assert.equal(discordCalls.length, firstSyncCount);
+});
+
 test("session controls reject Discord users other than the recorded owner", async () => {
 	const bridge = new DevinDiscordBridge({
 		devin: new DevinClient({ token: "cog_test", orgId: "org-test", fetch: async () => json(session()) }),

@@ -24,6 +24,7 @@ const DEVIN_CUSTOM_ID_PREFIX = "dv";
 const DEVIN_ACCENT_COLOR = 0x5865f2;
 const DEVIN_WAITING_ACCENT_COLOR = 0xf0b232;
 const MAX_DISCORD_CONTENT_LENGTH = 1900;
+const MAX_MIRROR_PER_SYNC = 10;
 const MAX_COMPONENT_LABEL_LENGTH = 80;
 const MAX_SELECT_TEXT_LENGTH = 100;
 
@@ -38,6 +39,7 @@ export type DevinBridgeState = {
 	contentHash?: string;
 	decisionOptions?: string[];
 	ownerUserId?: string;
+	mirroredCount?: number;
 	updatedAt?: number;
 };
 
@@ -146,14 +148,35 @@ export class DevinDiscordBridge {
 		const decision = latestDevinDecision(messages);
 		const payload = renderDevinSession(session, messages, decision);
 		const contentHash = hashDiscordPayload(payload);
+
+		// Messages already in the session when bridging starts are context, not news:
+		// the cursor starts after them so history never floods the thread.
+		const mirroredCount = currentState.mirroredCount ?? messages.length;
+		const freshMessages = messages.slice(mirroredCount, mirroredCount + MAX_MIRROR_PER_SYNC);
+
+		for (const message of freshMessages) {
+			const content = formatMirroredMessage(message);
+			if (content) {
+				await this.options.discord.sendMessage({ channelId: currentState.channelId, content });
+			}
+		}
+
 		const nextState: DevinBridgeState = {
 			...currentState,
 			contentHash,
 			decisionOptions: decision?.options,
+			mirroredCount: mirroredCount + freshMessages.length,
 			updatedAt: Date.now(),
 		};
 
-		if (currentState.contentHash !== contentHash) {
+		const statusChanged = currentState.contentHash !== contentHash;
+		if (freshMessages.length > 0 && currentState.messageId) {
+			// Sticky panel: the status container is reposted after the new transcript
+			// messages so the buttons stay at the bottom of the thread.
+			await this.options.discord.deleteMessage(currentState.channelId, currentState.messageId);
+			const message = await this.options.discord.sendMessage({ channelId: currentState.channelId, ...payload });
+			nextState.messageId = message.id;
+		} else if (statusChanged) {
 			if (currentState.messageId) {
 				await this.options.discord.editMessage(currentState.channelId, currentState.messageId, payload);
 			} else {
@@ -164,7 +187,7 @@ export class DevinDiscordBridge {
 
 		await this.store.set(id, nextState);
 		return {
-			changed: currentState.contentHash !== contentHash,
+			changed: statusChanged || freshMessages.length > 0,
 			payload,
 			session,
 			state: nextState,
@@ -282,7 +305,6 @@ export function renderDevinSession(
 ): BaseDiscordMessageOptions {
 	const status = session.status_detail ?? session.status;
 	const title = session.title || "Devin session";
-	const transcript = formatTranscript(messages);
 	const pullRequests = session.pull_requests.map((pr) => pr.pr_url);
 
 	const blocks: APITextDisplayComponent[] = [
@@ -290,9 +312,6 @@ export function renderDevinSession(
 	];
 	if (decision) {
 		blocks.push(textDisplay(`**Devin asks:** ${truncatePlainText(decision.question, 180)}`));
-	}
-	if (transcript) {
-		blocks.push(textDisplay(transcript));
 	}
 	if (pullRequests.length > 0) {
 		blocks.push(textDisplay(`**PRs:** ${pullRequests.map((url) => `<${url}>`).join(" · ")}`));
@@ -499,16 +518,11 @@ function decodeDecisionSelectValue(value: string | undefined): string | undefine
 	return value?.replace(/^\d{1,2}:/, "");
 }
 
-function formatTranscript(messages: readonly DevinSessionMessage[]): string {
-	const recent = messages.slice(-2);
-	return recent
-		.map((message) => {
-			const speaker = message.source === "devin" ? "Devin" : message.username ?? "User";
-			const text = truncatePlainText(stripMarkdown(message.message), 300);
-			return `> **${speaker}:** ${text}`;
-		})
-		.filter((line) => line.length > 0)
-		.join("\n");
+function formatMirroredMessage(message: DevinSessionMessage): string {
+	const speaker = message.source === "devin" ? "Devin" : (message.username ?? "User");
+	const text = truncateDiscordContent(message.message.trim());
+	if (!text) return "";
+	return `**${speaker}:**\n${text}`;
 }
 
 function nearestQuestionBefore(lines: readonly string[], beforeIndex: number): string | undefined {

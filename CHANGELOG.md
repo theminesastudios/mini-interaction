@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.20.0
+
+### Changed
+- `mini-interactions/devin`: new session messages are mirrored as individual Discord messages in the channel/thread instead of a transcript digest inside the status container. Messages already in the session when bridging starts are treated as context and never flood the thread; mirroring is capped at 10 messages per sync. The status container drops its transcript block and is reposted after freshly mirrored messages so the action buttons stay at the bottom of the thread. `DevinBridgeState` gains `mirroredCount` — stores with typed columns need a nullable integer column.
+
 ## 0.19.1
 
 ### Fixed
