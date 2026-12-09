@@ -160,6 +160,10 @@ export class DiscordRestApiError extends Error {
   }
 }
 
+// workerd throws "Illegal invocation" when the global fetch is invoked with a
+// non-global `this` (clients call it as this.fetchImpl); wrap it unbound.
+const workerSafeFetch: FetchLike = (input, init) => fetch(input, init);
+
 export class DiscordRestClient {
   private readonly fetchImpl: FetchLike;
   private readonly baseUrl: string;
@@ -174,7 +178,7 @@ export class DiscordRestClient {
   private readonly routeBuckets = new Map<string, string>();
 
   constructor(private readonly options: DiscordRestClientOptions) {
-    this.fetchImpl = options.fetchImplementation ?? fetch;
+    this.fetchImpl = options.fetchImplementation ?? workerSafeFetch;
     this.baseUrl = options.apiBaseUrl ?? 'https://discord.com/api/v10';
     this.maxRetries = options.maxRetries ?? 3;
   }
