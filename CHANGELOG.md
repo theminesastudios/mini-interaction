@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.19.0
+
+### Added
+- `mini-interactions/devin`: the session status message renders as a Components V2 container — accent-colored (yellow when Devin waits for input) with the transcript capped to the last two exchanges instead of a growing markdown blob.
+- Decision answering moved into the reply modal: pending yes/no or multiple-choice questions appear as a select menu next to the paragraph input, and the modal gains a file upload — attachments are re-uploaded through the Devin attachments API (`DevinClient.uploadAttachment`) and linked into the session message. `handleReplyModal` takes structured `{text, decision, files}` input.
+
+### Fixed
+- `DiscordRestClient` and `DevinClient` no longer invoke the global `fetch` as a method reference: Cloudflare Workers rejects the wrong-`this` call with "Illegal invocation", which broke every API call in workerd.
+- Command option choice names are validated as user-facing labels (up to 100 characters) instead of the command-name regex, which rejected any label with spaces or punctuation.
+
 ## 0.18.0
 
 ### Added
