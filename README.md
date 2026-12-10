@@ -17,7 +17,7 @@
 
 ## Documentation and visual builder
 
-The interactive documentation and visual interaction builder live in [`website/`](website/) and are deployed at [mini-interaction.theminesa.studio](https://mini-interaction.theminesa.studio). Pull requests that change the website receive Cloudflare Workers preview deployments through GitHub Actions.
+The interactive documentation and visual interaction builder live in [`website/`](website/) and are deployed at [mini-interactions.theminesa.studio](https://mini-interactions.theminesa.studio). Pull requests that change the website receive Cloudflare Workers preview deployments through GitHub Actions.
 
 ## Install
 

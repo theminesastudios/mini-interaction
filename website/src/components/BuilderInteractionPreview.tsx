@@ -54,10 +54,10 @@ function MessageFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-2.5">
       <div className="grid size-8 shrink-0 place-items-center rounded-full bg-[#171a23] ring-1 ring-white/10">
-        <img src="/assets/mini-interaction.svg" alt="" className="h-4 w-auto" />
+        <img src="/assets/mini-interactions.svg" alt="" className="h-4 w-auto" />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5"><span className="text-xs font-semibold text-white">mini-interaction</span><AppBadge /></div>
+        <div className="flex items-center gap-1.5"><span className="text-xs font-semibold text-white">mini-interactions</span><AppBadge /></div>
         <div className="mt-1.5">{children}</div>
       </div>
     </div>
@@ -165,7 +165,7 @@ export default function BuilderInteractionPreview({ nodeType, title, config = {}
               {isReply ? <MessageSquare className="size-3" /> : isDefer ? <Clock className="size-3" /> : <Pencil className="size-3" />}
               {isReply ? "Reply" : isDefer ? "Deferred response" : "Message update"}
             </div>
-            <p className="mt-2 break-words text-[11px] leading-5 text-white/64">{isDefer ? "mini-interaction is thinking…" : text(config.content, isReply ? "Hello from Mini Interactions!" : "Updated!")}</p>
+            <p className="mt-2 break-words text-[11px] leading-5 text-white/64">{isDefer ? "mini-interactions is thinking…" : text(config.content, isReply ? "Hello from Mini Interactions!" : "Updated!")}</p>
             {config.visibility === "ephemeral" && <p className="mt-1 text-[9px] italic text-white/30">Only visible to you</p>}
           </div>
         </MessageFrame>

@@ -34,7 +34,7 @@ npm run build
 
 ## Deployment
 
-Cloudflare Workers deployment is configured in `wrangler.jsonc`. Production deploys use the `production` environment and the `mini-interaction.theminesa.studio` custom domain. GitHub Actions creates Workers Previews for same-repository pull requests that touch `website/`.
+Cloudflare Workers deployment is configured in `wrangler.jsonc`. Production deploys use the `production` environment and the `mini-interactions.theminesa.studio` custom domain; `wrangler.redirect.jsonc` keeps the legacy singular hostname as a redirect to the plural domain. GitHub Actions creates Workers Previews for same-repository pull requests that touch `website/`.
 
 ```bash
 npm run deploy

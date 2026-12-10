@@ -18,7 +18,7 @@ permissions:
   deployments: write
 
 concurrency:
-  group: mini-interaction-website-${{ github.ref }}
+  group: mini-interactions-website-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -82,4 +82,14 @@ jobs:
           wranglerVersion: "4.171.0"
           workingDirectory: website
           command: deploy --env production
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy legacy hostname redirect
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.171.0"
+          workingDirectory: website
+          command: deploy --config wrangler.redirect.jsonc
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}

@@ -274,7 +274,7 @@ function FlowEditor() {
 
   const onDrop = useCallback((event: React.DragEvent) => {
     event.preventDefault();
-    const type = event.dataTransfer.getData("application/mini-interaction-node");
+    const type = event.dataTransfer.getData("application/mini-interactions-node");
     if (!type || !definitions[type]) return;
     addNode(type, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
   }, [addNode, screenToFlowPosition]);
@@ -324,7 +324,7 @@ function FlowEditor() {
     const blob = new Blob([payload], { type: "application/json" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `${flowName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "mini-interaction-flow"}.json`;
+    link.download = `${flowName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "mini-interactions-flow"}.json`;
     link.click();
     URL.revokeObjectURL(link.href);
     toast.success("Flow JSON downloaded");
@@ -389,7 +389,7 @@ function FlowEditor() {
       <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar px-4 py-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <Button asChild variant="ghost" size="icon" className="rounded-md hover:bg-accent" aria-label="Back to documentation"><a href="#/docs/overview"><ArrowLeft className="size-5" /></a></Button>
-          <img src="/assets/mini-interaction.svg" alt="" className="h-5 w-auto shrink-0" />
+          <img src="/assets/mini-interactions.svg" alt="" className="h-5 w-auto shrink-0" />
           <div className="min-w-0">
             <Input value={flowName} onChange={(event) => setFlowName(event.target.value)} className="h-7 w-52 border-transparent bg-transparent px-0 text-[13px] font-semibold shadow-none focus-visible:ring-1" />
             <p className="text-[11px] text-muted-foreground">Visual Discord interaction builder</p>
@@ -418,7 +418,7 @@ function FlowEditor() {
                   {items.map(([type, definition]) => {
                     const Icon = icons[type] ?? Braces;
                     return (
-                      <button key={type} type="button" draggable onDragStart={(event) => event.dataTransfer.setData("application/mini-interaction-node", type)} onClick={() => addNode(type)} className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.025] p-2.5 text-left shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] transition hover:border-[#5865f2]/45 hover:bg-[#5865f2]/10 hover:shadow-[0_10px_28px_rgba(0,0,0,0.22)] active:scale-[0.99]">
+                      <button key={type} type="button" draggable onDragStart={(event) => event.dataTransfer.setData("application/mini-interactions-node", type)} onClick={() => addNode(type)} className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.025] p-2.5 text-left shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] transition hover:border-[#5865f2]/45 hover:bg-[#5865f2]/10 hover:shadow-[0_10px_28px_rgba(0,0,0,0.22)] active:scale-[0.99]">
                         <span className={cn("builder-node-icon", definition.category)}><Icon className="size-4" /></span>
                         <span className="min-w-0"><strong className="block text-xs">{definition.title}</strong><small className="block truncate text-[10px] text-muted-foreground">{definition.description}</small></span>
                         <Plus className="ml-auto size-4 text-muted-foreground" />

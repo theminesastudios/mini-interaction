@@ -76,7 +76,7 @@
   "bugs": {
     "url": "https://github.com/theminesastudios/mini-interactions/issues"
   },
-  "homepage": "https://mini-interaction.theminesa.studio",
+  "homepage": "https://mini-interactions.theminesa.studio",
   "dependencies": {
     "discord-api-types": "^0.38.32",
     "discord-interactions": "^4.4.0"
