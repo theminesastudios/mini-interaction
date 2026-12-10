@@ -73,5 +73,5 @@ thing discord.js users will look for:
 
 ## Intentionally out of scope
 
-Gateway/websocket events, voice, presences, sharding — mini-interaction stays a
+Gateway/websocket events, voice, presences, sharding — mini-interactions stays a
 stateless HTTP-interaction framework for serverless deployments (Vercel et al.).

@@ -87,9 +87,9 @@ function textOf(html: string) {
 function Brand() {
   return (
     <a href="#/" className="flex items-center gap-2.5 text-foreground no-underline">
-      <img src="/assets/mini-interaction.svg" alt="" className="h-5 w-auto shrink-0" />
+      <img src="/assets/mini-interactions.svg" alt="" className="h-5 w-auto shrink-0" />
       <span className="grid gap-0.5">
-        <strong className="text-[13px] leading-none tracking-tight">mini-interaction</strong>
+        <strong className="text-[13px] leading-none tracking-tight">mini-interactions</strong>
         <span className="text-[11px] leading-none text-muted-foreground">Docs & builder</span>
       </span>
     </a>

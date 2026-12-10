@@ -30,8 +30,8 @@ export default function HomePage() {
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
         <div className="mx-auto grid h-14 w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-3 px-4 sm:px-6">
           <a href="#/" className="flex min-w-0 items-center gap-2.5 text-foreground no-underline">
-            <img src="/assets/mini-interaction.svg" alt="" className="h-5 w-auto shrink-0" />
-            <span className="truncate text-[13px] font-semibold tracking-tight">mini-interaction</span>
+            <img src="/assets/mini-interactions.svg" alt="" className="h-5 w-auto shrink-0" />
+            <span className="truncate text-[13px] font-semibold tracking-tight">mini-interactions</span>
           </a>
           <nav className="flex items-center gap-1">
             <Button asChild variant="ghost" size="sm" className="hidden rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:inline-flex">
@@ -53,10 +53,10 @@ export default function HomePage() {
             <div className="flex h-full min-w-0 flex-col justify-center">
               <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Discord interactions without boilerplate</p>
               <h1 className="max-w-3xl text-balance text-[2.15rem] font-semibold leading-[0.98] tracking-[-0.04em] sm:text-5xl lg:text-6xl">
-                Build your Discord app within mini-interaction.
+                Build your Discord app within mini-interactions.
               </h1>
               <p className="mt-5 max-w-2xl text-pretty text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-                mini-interaction reduces Discord app development to the only part that should matter: defining your commands. It automatically handles request verification, command loading, and registration — no gateway, no manual syncing, no boilerplate.
+                mini-interactions reduces Discord app development to the only part that should matter: defining your commands. It automatically handles request verification, command loading, and registration — no gateway, no manual syncing, no boilerplate.
               </p>
               <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
                 <Button asChild size="lg" className="w-full rounded-md sm:w-auto">

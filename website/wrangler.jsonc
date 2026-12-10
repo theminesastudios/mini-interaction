@@ -1,6 +1,6 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "mini-interaction",
+	"name": "mini-interactions",
 	"compatibility_date": "2026-12-06",
 	"workers_dev": true,
 	"previews": {},
@@ -10,10 +10,10 @@
 	},
 	"env": {
 		"production": {
-			"name": "mini-interaction",
+			"name": "mini-interactions",
 			"routes": [
 				{
-					"pattern": "mini-interaction.theminesa.studio",
+					"pattern": "mini-interactions.theminesa.studio",
 					"custom_domain": true
 				}
 			]

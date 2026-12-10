@@ -18,7 +18,7 @@ permissions:
   deployments: write
 
 concurrency:
-  group: mini-interaction-website-${{ github.ref }}
+  group: mini-interactions-website-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
