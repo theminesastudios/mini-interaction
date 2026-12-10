@@ -1,0 +1,12 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "mini-interaction",
+	"compatibility_date": "2026-12-06",
+	"main": "./redirect-worker.js",
+	"routes": [
+		{
+			"pattern": "mini-interaction.theminesa.studio",
+			"custom_domain": true
+		}
+	]
+}
